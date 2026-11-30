@@ -1,7 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { chileSiteUrl, isCountryPickerHost } from "@/lib/country-hosts";
 
 export async function proxy(request: NextRequest) {
+  // aforiq.com: the home asks for the country; any other page belongs to aforiq.cl.
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (isCountryPickerHost(host)) {
+    const { pathname, search } = request.nextUrl;
+    if (pathname === "/") return NextResponse.rewrite(new URL("/pais", request.url));
+    if (pathname !== "/pais") return NextResponse.redirect(new URL(pathname + search, chileSiteUrl(host)), 308);
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

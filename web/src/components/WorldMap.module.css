@@ -1,0 +1,140 @@
+.wrap {
+  width: min(100vw - 32px, 760px);
+  aspect-ratio: 1000 / 375;
+  margin: 6px 0 4px;
+  mask-image: radial-gradient(ellipse 75% 85% at 50% 50%, #000 60%, transparent 100%);
+}
+
+.map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.land,
+.country {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 4.2;
+}
+
+.land {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+
+.country {
+  transition: stroke 0.25s ease, opacity 0.25s ease;
+}
+
+.chile {
+  stroke: #ff7a2d;
+}
+
+.venezuela {
+  stroke: #8b6cff;
+}
+
+.wrap[data-active="chile"] .venezuela,
+.wrap[data-active="venezuela"] .chile {
+  opacity: 0.35;
+}
+
+.route {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 6;
+  opacity: 0.7;
+  animation: travel 1.6s linear infinite;
+}
+
+@keyframes travel {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.pin {
+  transition: opacity 0.25s ease;
+}
+
+.wrap[data-active="chile"] .pin[data-country="venezuela"],
+.wrap[data-active="venezuela"] .pin[data-country="chile"] {
+  opacity: 0.45;
+}
+
+.dot {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.pin[data-country="chile"] .dot,
+.pin[data-country="chile"] .pulse {
+  fill: #ff7a2d;
+}
+
+.pin[data-country="venezuela"] .dot,
+.pin[data-country="venezuela"] .pulse {
+  fill: #8b6cff;
+}
+
+.pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse 2s ease-out infinite;
+}
+
+.pin[data-country="venezuela"] .pulse {
+  animation-delay: 1s;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(0.45);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+.labelBg {
+  fill: rgba(20, 9, 36, 0.82);
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 1;
+}
+
+.labelName {
+  font-weight: 800;
+  font-size: 13px;
+  fill: #fff;
+}
+
+.labelStatus {
+  font-weight: 600;
+  font-size: 10px;
+  fill: rgba(255, 255, 255, 0.65);
+}
+
+/* Phones: zoom into the Americas (the map is about 2.1x wider than the box,
+   shifted so South America sits in the middle). */
+@media (max-width: 600px) {
+  .wrap {
+    aspect-ratio: 5 / 4;
+    overflow: hidden;
+    mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, #000 55%, transparent 100%);
+  }
+
+  .map {
+    width: 213.3%;
+    margin-left: -26.8%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route,
+  .pulse {
+    animation: none;
+  }
+}

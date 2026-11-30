@@ -1,0 +1,207 @@
+.page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 32px 16px;
+  animation: fadeIn 0.25s ease-out both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 120, 45, 0.28), transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(101, 52, 245, 0.32), transparent 50%),
+    linear-gradient(180deg, rgba(18, 7, 33, 0.92), rgba(18, 7, 33, 0.97)),
+    url("/images/banner-crowd.jpg") center / cover no-repeat;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(100%, 560px);
+  text-align: center;
+  color: #fff;
+  animation: rise 0.35s ease-out both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .content {
+    animation: none;
+  }
+}
+
+.logo {
+  height: 40px;
+  width: auto;
+  margin-bottom: 18px;
+}
+
+.logoText {
+  margin-bottom: 18px;
+  font-weight: 800;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.title {
+  font-weight: 800;
+  font-size: clamp(28px, 6vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.subtitle {
+  max-width: 440px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.options {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin-top: 18px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  font: inherit;
+  color: #fff;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.option:hover {
+  border-color: var(--color-orange);
+  background: rgba(255, 120, 45, 0.14);
+  transform: translateY(-2px);
+}
+
+.option[data-soon]:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.option:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.flag {
+  flex-shrink: 0;
+  width: 54px;
+  height: 36px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.flagLarge {
+  width: 72px;
+  height: 48px;
+  margin-bottom: 6px;
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.optionText b {
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.optionText small {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.arrow {
+  font-size: 22px;
+  color: var(--color-orange);
+}
+
+.soonTag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(101, 52, 245, 0.35);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--color-orange);
+  color: #fff;
+}
+
+.primary:hover {
+  filter: brightness(1.05);
+}
+
+.secondary {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+  color: #fff;
+}
+
+.secondary:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
