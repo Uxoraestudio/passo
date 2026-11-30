@@ -11,9 +11,14 @@ export function isCountryPickerHost(host: string | null | undefined) {
   return !!host && COUNTRY_PICKER_HOSTS.has(host.split(":")[0].toLowerCase());
 }
 
-/** Where "Chile" goes: aforiq.cl, or the local site when testing on aforiq.localhost. */
+/**
+ * Where "Chile" goes: aforiq.cl, or the local site when testing on
+ * aforiq.localhost. Locally that's cl.localhost (same server), not plain
+ * localhost: Next makes a redirect to its own origin relative, which would
+ * loop back to aforiq.localhost.
+ */
 export function chileSiteUrl(host: string | null | undefined) {
   const [name, port] = (host ?? "").toLowerCase().split(":");
-  if (name.endsWith(".localhost")) return `http://localhost${port ? `:${port}` : ""}`;
+  if (name.endsWith(".localhost")) return `http://cl.localhost${port ? `:${port}` : ""}`;
   return process.env.CHILE_SITE_URL || "https://aforiq.cl";
 }

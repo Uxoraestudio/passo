@@ -79,12 +79,14 @@ export default function CountryPicker({ logoUrl, chileUrl }: { logoUrl: string |
             </span>
           </a>
           {/* Not open yet: shown, but not a link or button. */}
-          <div className={styles.option} data-soon aria-disabled="true" {...point("venezuela")}>
+          <div className={styles.option} data-soon {...point("venezuela")}>
             <VenezuelaFlag />
             <span className={styles.optionText}>
               <b>Venezuela</b>
             </span>
-            <span className={styles.soonTag}>Pronto</span>
+            <span className={styles.soonTag}>
+              Pronto<span className={styles.srOnly}>: todavía no está disponible</span>
+            </span>
           </div>
         </div>
       </div>
