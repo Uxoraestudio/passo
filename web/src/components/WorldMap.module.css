@@ -117,18 +117,24 @@
   fill: rgba(255, 255, 255, 0.65);
 }
 
-/* Phones: zoom into the Americas (the map is about 2.1x wider than the box,
-   shifted so South America sits in the middle). */
+/* Phones: a tall close-up of Latin America. The box shows map units
+   x 225–465 and y 115–375 (of 1000 × 375), so the map is drawn 1000/240
+   times the box width and shifted left and up by 225 and 115 units.
+   Vertical margins in % are relative to the width, like the horizontal ones. */
 @media (max-width: 600px) {
   .wrap {
-    aspect-ratio: 5 / 4;
+    aspect-ratio: 240 / 260;
+    margin: 0 -8px;
+    width: calc(100vw - 16px);
     overflow: hidden;
-    mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, #000 55%, transparent 100%);
+    mask-image: radial-gradient(ellipse 85% 90% at 50% 50%, #000 62%, transparent 100%);
   }
 
   .map {
-    width: 213.3%;
-    margin-left: -26.8%;
+    width: 416.7%;
+    height: auto;
+    margin-left: -93.8%;
+    margin-top: -47.9%;
   }
 }
 
