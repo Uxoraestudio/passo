@@ -9,7 +9,9 @@ import type { EventDetail } from "@/lib/eventDetails";
 import type { SaleTier } from "@/lib/event-sale";
 import { buildSeatRows, describeSeat } from "@/lib/seatMap";
 import type { EventPlan, PlanSeat, PlanSector } from "@/lib/seat-plan-types";
-import PlanSeatPicker from "./PlanSeatPicker";
+import PlanSeatPicker, { SeatGlyph } from "./PlanSeatPicker";
+import PlanMap from "./PlanMap";
+import VenueMap from "./VenueMap";
 import { reserveTickets } from "@/lib/checkout-client";
 import styles from "@/app/eventos/[slug]/asientos/page.module.css";
 
@@ -23,6 +25,29 @@ const PLAN_ZOOM_MAX = 3;
 const steps = ["Entradas", "Tus datos", "Confirmación", "Pago"];
 
 const stroke = { stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+/** A seat picked in any sector of the event, kept while the buyer moves between sectors. */
+type CartSeat = { sectorId: string; sectorName: string; label: string; where: string; price: number };
+const cartKey = (eventId: string) => `aforiq:asientos:${eventId}`;
+
+function readCart(eventId: string): CartSeat[] {
+  try {
+    const raw = window.sessionStorage.getItem(cartKey(eventId));
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCart(eventId: string, cart: CartSeat[]) {
+  try {
+    if (cart.length) window.sessionStorage.setItem(cartKey(eventId), JSON.stringify(cart));
+    else window.sessionStorage.removeItem(cartKey(eventId));
+  } catch {
+    // Storage blocked: the selection simply won't survive a sector change.
+  }
+}
 
 function ArrowIcon() {
   return (
@@ -38,7 +63,9 @@ export default function AsientosClient({
   detail,
   slug,
   tier,
-  qty,
+  maxSeats,
+  maxPerOrder,
+  tiers,
   takenSeats,
   plan = null,
 }: {
@@ -47,7 +74,12 @@ export default function AsientosClient({
   detail: EventDetail;
   slug: string;
   tier: SaleTier;
-  qty: number;
+  /** Most seats the buyer can take in this sector (order limit and seats left). */
+  maxSeats: number;
+  /** Most seats in the whole order, across sectors. */
+  maxPerOrder: number;
+  /** Every sector of the event, for the "Cambia el sector" minimap. */
+  tiers: SaleTier[];
   takenSeats: string[];
   /** When the event uses a venue plan, seats come from it instead of the grid. */
   plan?: { map: EventPlan; sector: PlanSector } | null;
@@ -64,11 +96,33 @@ export default function AsientosClient({
     () => buildSeatRows(tier.capacity, tier.seatsPerRow, new Set(takenSeats)),
     [tier.capacity, tier.seatsPerRow, takenSeats]
   );
-  const [selected, setSelected] = useState<string[]>([]);
+  // Seats from every sector of this event; this sector's are the ones drawn on the chart.
+  const [cart, setCart] = useState<CartSeat[]>([]);
+  const [cartReady, setCartReady] = useState(false);
+  const selected = useMemo(() => cart.filter((c) => c.sectorId === tier.id).map((c) => c.label), [cart, tier.id]);
+  const otherCount = cart.length - selected.length;
+  const sectorLimit = Math.max(0, Math.min(maxSeats, maxPerOrder - otherCount));
   const [zoom, setZoom] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const mapScrollRef = useRef<HTMLDivElement>(null);
+
+  // Restore what the buyer picked in other sectors, dropping seats of this one that are no longer free.
+  useEffect(() => {
+    const taken = new Set(takenSeats);
+    const stored = readCart(eventId).filter((c) => {
+      if (c.sectorId !== tier.id) return true;
+      const seat = planSeats.get(c.label);
+      return plan ? seat?.state === "AVAILABLE" : !taken.has(c.label);
+    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is only readable after mount
+    setCart(stored);
+    setCartReady(true);
+  }, [eventId, tier.id, plan, planSeats, takenSeats]);
+
+  useEffect(() => {
+    if (cartReady) writeCart(eventId, cart);
+  }, [cart, cartReady, eventId]);
 
   // Wide sectors overflow on phones; keep the stage and centre seats in view.
   useEffect(() => {
@@ -77,49 +131,83 @@ export default function AsientosClient({
   }, [zoom]);
 
   const handleCheckout = async () => {
-    if (selected.length !== qty || submitting) return;
+    if (cart.length === 0 || submitting) return;
     setSubmitting(true);
     setCheckoutError("");
-    const result = await reserveTickets(eventId, [{ sectorId: tier.id, quantity: qty, seats: selected }]);
+    const bySector = new Map<string, string[]>();
+    for (const c of cart) bySector.set(c.sectorId, [...(bySector.get(c.sectorId) ?? []), c.label]);
+    const items = [...bySector].map(([sectorId, seats]) => ({ sectorId, quantity: seats.length, seats }));
+    const result = await reserveTickets(eventId, items);
     if (!result.ok) {
       setCheckoutError(result.error);
       setSubmitting(false);
       if (result.code === "SEAT_TAKEN") {
-        setSelected([]);
+        setCart([]);
         router.refresh();
       }
       return;
     }
+    writeCart(eventId, []);
     router.push(`/compra/${result.orderId}/datos/`);
   };
 
   const toggleSeat = (seatId: string, status: string) => {
     if (status === "occupied" || submitting) return;
-    setCheckoutError("");
-    setSelected((prev) => {
-      if (prev.includes(seatId)) return prev.filter((s) => s !== seatId);
-      if (prev.length >= qty) return qty === 1 ? [seatId] : prev;
-      return [...prev, seatId];
+    const isPicked = selected.includes(seatId);
+    // With room for one seat only, a new pick replaces the current one in this sector.
+    const swap = !isPicked && sectorLimit === 1 && selected.length === 1;
+    const full = !isPicked && !swap && selected.length >= sectorLimit;
+    setCheckoutError(
+      full
+        ? cart.length >= maxPerOrder
+          ? `Puedes elegir hasta ${maxPerOrder} asientos por compra.`
+          : `No quedan más asientos disponibles en ${tier.name}.`
+        : ""
+    );
+    if (full) return;
+    setCart((prev) => {
+      const rest = prev.filter((c) => !(c.sectorId === tier.id && (c.label === seatId || swap)));
+      if (isPicked) return rest;
+      return [...rest, { sectorId: tier.id, sectorName: tier.name, label: seatId, where: seatName(seatId), price: priceOf(seatId) }];
     });
+  };
+
+  const removeFromCart = (item: CartSeat) => {
+    if (submitting) return;
+    setCheckoutError("");
+    setCart((prev) => prev.filter((c) => !(c.sectorId === item.sectorId && c.label === item.label)));
   };
 
   // Plan seats may have their own price (price zones); grid seats cost the sector's.
   const priceOf = (label: string) => planSeats.get(label)?.price ?? tier.price;
-  const subtotal = selected.reduce((sum, label) => sum + priceOf(label), 0);
+  const subtotal = cart.reduce((sum, c) => sum + c.price, 0);
   const sectorZones = plan
     ? plan.map.zones.filter((z) => plan.sector.seats.some((seat) => seat.zoneId === z.id && seat.state === "AVAILABLE"))
     : [];
   const unzonedFree = plan ? plan.sector.seats.some((seat) => !seat.zoneId && seat.state === "AVAILABLE") : false;
   const fee = Math.round(subtotal * 0.1);
   const total = subtotal + fee;
-  const canContinue = selected.length === qty;
-  const remaining = qty - selected.length;
+  const canContinue = cart.length > 0;
   const seatWord = (n: number) => `asiento${n === 1 ? "" : "s"}`;
   const continueLabel = submitting
     ? "Reservando tus asientos…"
     : canContinue
-      ? "Continuar"
-      : `Elige ${remaining} ${seatWord(remaining)} más`;
+      ? `Reservar ${cart.length} ${seatWord(cart.length)}`
+      : "Elige tus asientos";
+  const mapHref = `/eventos/${slug}/entradas/`;
+
+  // Another sector from the minimap: numbered ones open their seats, general ones go back to the map with it added.
+  const switchSector = (id: string) => {
+    if (id === tier.id || submitting) return;
+    const next = tiers.find((t) => t.id === id);
+    if (!next || next.status === "agotado") return;
+    router.push(
+      next.numbered
+        ? `/eventos/${slug}/asientos/?sector=${encodeURIComponent(id)}`
+        : `${mapHref}?tier=${encodeURIComponent(id)}&qty=1`
+    );
+  };
+  const soldOutIds = tiers.filter((t) => t.status === "agotado").map((t) => t.id);
 
   return (
     <main className={styles.main}>
@@ -145,10 +233,10 @@ export default function AsientosClient({
 
       <header className={styles.pageHeader}>
         <div className={styles.titleRow}>
-          <h1 className={styles.pageTitle}>Selecciona tus asientos</h1>
+          <h1 className={styles.pageTitle}>Selecciona asientos</h1>
           <span className={styles.stepChip}>Paso 1.1</span>
         </div>
-        <p className={styles.pageSubtitle}>Elige los mejores lugares y vive una experiencia inolvidable.</p>
+        <p className={styles.pageSubtitle}>Toca los asientos disponibles en el plano. Puedes elegir hasta {maxPerOrder} por compra, en uno o varios sectores.</p>
       </header>
 
       <section className={styles.eventCard} aria-label="Evento">
@@ -177,11 +265,11 @@ export default function AsientosClient({
             </span>
           </div>
         </div>
-        <Link href={`/eventos/${slug}/entradas/`} className={styles.changeSectorButton}>
+        <Link href={mapHref} className={styles.changeSectorButton}>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M8.3 4.2 2.5 10m0 0 5.8 5.8M2.5 10h15" {...stroke} />
           </svg>
-          Cambiar sector
+          Volver al mapa
         </Link>
       </section>
 
@@ -194,7 +282,8 @@ export default function AsientosClient({
                 {tier.name}
               </h2>
               <p className={styles.sectorSubtitle}>
-                Selecciona {qty} {seatWord(qty)} · Vista frontal al escenario
+                {tier.priceMax ? "Desde " : ""}
+                {currency(tier.price)} por entrada · Hasta {maxPerOrder} {seatWord(maxPerOrder)} por compra
               </p>
             </div>
             <span className={styles.numberedChip}>Asignación numerada</span>
@@ -269,13 +358,13 @@ export default function AsientosClient({
             <ul className={styles.zoneLegend} aria-label="Precios por zona">
               {sectorZones.map((z) => (
                 <li key={z.id}>
-                  <i style={{ borderColor: z.color }} aria-hidden="true" />
+                  <SeatGlyph status="available" color={z.color} />
                   {z.name} <b>{currency(z.price)}</b>
                 </li>
               ))}
               {unzonedFree && (
                 <li>
-                  <i style={{ borderColor: tier.color }} aria-hidden="true" />
+                  <SeatGlyph status="available" color={tier.color} />
                   Resto del sector <b>{currency(plan?.sector.seats.find((seat) => !seat.zoneId)?.price ?? tier.price)}</b>
                 </li>
               )}
@@ -315,15 +404,15 @@ export default function AsientosClient({
             </div>
             <ul className={styles.legend} aria-label="Leyenda">
               <li>
-                <i data-status="available" aria-hidden="true" />
+                {plan ? <SeatGlyph status="available" color={tier.color} /> : <i data-status="available" aria-hidden="true" />}
                 Disponible
               </li>
               <li>
-                <i data-status="selected" aria-hidden="true" />
+                {plan ? <SeatGlyph status="selected" /> : <i data-status="selected" aria-hidden="true" />}
                 Seleccionado ({selected.length})
               </li>
               <li>
-                <i data-status="occupied" aria-hidden="true" />
+                {plan ? <SeatGlyph status="taken" /> : <i data-status="occupied" aria-hidden="true" />}
                 Ocupado
               </li>
             </ul>
@@ -331,6 +420,32 @@ export default function AsientosClient({
         </section>
 
         <aside className={styles.sidebar}>
+          <section className={styles.switcher} aria-labelledby="switch-title">
+            <div className={styles.switcherHeader}>
+              <h2 id="switch-title" className={styles.switcherTitle}>
+                Cambia el sector
+              </h2>
+              <p className={styles.switcherHint}>
+                {cart.length > 0
+                  ? "Tus asientos elegidos se mantienen si cambias de sector."
+                  : "Toca otro sector del plano para ver sus asientos."}
+              </p>
+            </div>
+            <div className={styles.minimap}>
+              {plan ? (
+                <PlanMap plan={plan.map} activeIds={[tier.id]} soldOutIds={soldOutIds} onSelect={switchSector} label="Plano del recinto: cambia de sector" />
+              ) : (
+                <VenueMap tiers={detail.tiers} activeIds={[tier.id]} onSelect={switchSector} />
+              )}
+            </div>
+            <Link href={mapHref} className={styles.backToMap}>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M8.3 4.2 2.5 10m0 0 5.8 5.8M2.5 10h15" {...stroke} />
+              </svg>
+              Volver al mapa
+            </Link>
+          </section>
+
           <section className={styles.summary} aria-labelledby="summary-title">
             <div className={styles.summaryHeader}>
               <div>
@@ -340,34 +455,34 @@ export default function AsientosClient({
                 <p className={styles.summaryHint}>Revisa tus asientos antes de continuar</p>
               </div>
               <span className={styles.summaryCount}>
-                {selected.length}/{qty} {seatWord(qty)}
+                {cart.length}/{maxPerOrder}
               </span>
             </div>
 
-            {selected.length === 0 ? (
+            {cart.length === 0 ? (
               <p className={styles.emptySummary}>
-                Toca {qty === 1 ? "un asiento disponible" : `${qty} asientos disponibles`} en el mapa para agregarlos aquí.
+                Toca un asiento disponible en el plano para agregarlo aquí. Puedes elegir hasta {maxPerOrder}.
               </p>
             ) : (
               <ol className={styles.selectionList}>
-                {selected.map((seatId, index) => {
-                  const where = seatName(seatId);
+                {cart.map((item, index) => {
+                  const where = item.where;
                   return (
-                    <li key={seatId} className={styles.selectionItem}>
+                    <li key={`${item.sectorId}:${item.label}`} className={styles.selectionItem}>
                       <span className={styles.selectionIndex}>{index + 1}</span>
                       <div className={styles.selectionInfo}>
                         <p className={styles.selectionName}>
                           Entrada {index + 1}
-                          <span className={styles.selectionTier}>{tier.name}</span>
+                          <span className={styles.selectionTier}>{item.sectorName}</span>
                         </p>
                         <p className={styles.selectionSeat}>{where}</p>
                       </div>
                       <div className={styles.selectionAside}>
-                        <span className={styles.selectionPrice}>{currency(priceOf(seatId))}</span>
+                        <span className={styles.selectionPrice}>{currency(item.price)}</span>
                         <button
                           type="button"
                           className={styles.removeButton}
-                          onClick={() => toggleSeat(seatId, "available")}
+                          onClick={() => removeFromCart(item)}
                           aria-label={`Quitar ${where.toLowerCase()}`}
                         >
                           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -385,7 +500,7 @@ export default function AsientosClient({
             <div className={styles.breakdown}>
               <div>
                 <span>
-                  Subtotal ({selected.length} {selected.length === 1 ? "entrada" : "entradas"})
+                  Subtotal ({cart.length} {cart.length === 1 ? "entrada" : "entradas"})
                 </span>
                 <span>{currency(subtotal)}</span>
               </div>
@@ -417,9 +532,6 @@ export default function AsientosClient({
               {canContinue && !submitting && <ArrowIcon />}
             </button>
 
-            <Link href={`/eventos/${slug}/entradas/`} className={styles.changeSectorLink}>
-              ← Cambiar de sector
-            </Link>
 
             <div className={styles.reservedNote}>
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -453,7 +565,7 @@ export default function AsientosClient({
       <div className={styles.mobileBar}>
         <div>
           <span className={styles.mobileBarLabel}>
-            {selected.length}/{qty} {seatWord(qty)}
+            {cart.length} {seatWord(cart.length)}
           </span>
           <strong className={styles.mobileBarTotal}>{currency(total)}</strong>
         </div>

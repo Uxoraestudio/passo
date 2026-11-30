@@ -1,95 +1,173 @@
+/* The frame takes the chart's proportions but never grows past the viewport:
+   at 100% the whole sector fits inside it; zooming in scrolls within it. */
 .frame {
   overflow: auto;
-  max-height: min(70vh, 640px);
+  width: 100%;
+  aspect-ratio: var(--chart-ratio, 4 / 3);
+  min-height: 260px;
+  max-height: clamp(320px, calc(100vh - 230px), 760px);
   border-radius: 16px;
-  background: #110d29;
+  background: #faf9ff;
+  border: 1px solid #ece8f8;
+  overscroll-behavior: contain;
 }
 
+/* Sized from the zoom (--z) and the chart's size in seat cells (--cw × --ch). */
 .svg {
   display: block;
-  min-width: 100%;
-  height: auto;
+  width: max(calc(100% * var(--z, 1)), calc(var(--cw) * 22px * var(--z, 1)));
+  height: max(calc(100% * var(--z, 1)), calc(var(--ch) * 22px * var(--z, 1)));
 }
 
-.otherSector {
-  fill: rgba(255, 255, 255, 0.06);
-  stroke: rgba(255, 255, 255, 0.12);
-  stroke-width: 1.5;
+/* Side sectors stand tall: the frame takes the viewport's free height so the
+   whole column of seats fits without scrolling the page. */
+.frame[data-vertical] {
+  max-height: clamp(340px, calc(100vh - 290px), 680px);
 }
 
-.currentSector {
-  fill: var(--sector);
-  fill-opacity: 0.16;
-  stroke: var(--sector);
-  stroke-width: 2;
+/* Phones: seats keep a tappable size and the chart scrolls sideways instead. */
+@media (max-width: 640px) {
+  .frame {
+    aspect-ratio: auto;
+    min-height: 0;
+    max-height: 64vh;
+  }
+
+  .svg {
+    width: max(calc(100% * var(--z, 1)), calc(var(--cw) * 26px * var(--z, 1)));
+    height: calc(var(--ch) * 26px * var(--z, 1));
+  }
+
+  .frame[data-vertical] {
+    max-height: 70vh;
+  }
+
+  .frame[data-vertical] .svg {
+    height: calc(var(--ch) * 22px * var(--z, 1));
+  }
 }
 
-/* Borders keep their on-screen width whatever the plan size or zoom. */
-.seat circle,
-.otherSector,
-.currentSector {
-  vector-effect: non-scaling-stroke;
+.stage {
+  fill: #1c1a2a;
 }
 
-.seat circle {
-  stroke-width: 1.5;
-  transition: fill 120ms ease, transform 120ms ease;
-}
-
-.seat[data-status="available"] {
-  cursor: pointer;
-}
-
-.seat[data-status="available"] circle {
+.stageLabel {
   fill: #fff;
-  stroke: var(--seat);
+  font-size: 0.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-anchor: middle;
+  dominant-baseline: central;
 }
 
-.seat[data-status="available"]:hover circle {
+.rowLabels text {
+  fill: #8b84a6;
+  font-size: 0.46px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Seats: a chair in the sector's (or price zone's) colour. */
+
+.hit {
+  fill: transparent;
+}
+
+.chair {
   fill: var(--seat);
+  stroke: rgba(20, 9, 36, 0.18);
+  stroke-width: 0.8;
+  transition: fill 120ms ease, filter 120ms ease;
 }
 
+.chairDetail {
+  fill: none;
+  stroke: rgba(20, 9, 36, 0.28);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.check {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.accessDot {
+  fill: #fff;
+}
+
+.seat[data-status="available"],
 .seat[data-status="selected"] {
   cursor: pointer;
 }
 
-.seat[data-status="selected"] circle {
-  fill: #ff782d;
-  stroke: #fff;
-  stroke-width: 2.5;
+.seat[data-status="available"]:hover .chair {
+  filter: brightness(0.88);
+  stroke: #140924;
+  stroke-width: 1.4;
 }
 
-.seat[data-status="taken"] circle {
-  fill: #475569;
-  stroke: #334155;
+.seat[data-status="selected"] .chair,
+.glyph[data-status="selected"] .chair {
+  fill: #140924;
+  stroke: #140924;
 }
 
-.seat[data-kind="ACCESSIBLE"][data-status="available"] circle {
-  fill: #dbeafe;
-  stroke: #2563eb;
+.seat[data-status="selected"] .chairDetail,
+.glyph[data-status="selected"] .chairDetail {
+  stroke: rgba(255, 255, 255, 0.18);
 }
 
-.seat[data-kind="OBSTRUCTED"][data-status="available"] circle {
-  stroke-dasharray: 2 2;
+.seat[data-status="taken"] .chair,
+.glyph[data-status="taken"] .chair {
+  fill: #dcd8e6;
+  stroke: rgba(20, 9, 36, 0.06);
 }
 
+.seat[data-status="taken"] .chairDetail,
+.glyph[data-status="taken"] .chairDetail {
+  stroke: rgba(20, 9, 36, 0.1);
+}
+
+.seat[data-kind="ACCESSIBLE"][data-status="available"] .chair {
+  fill: #2563eb;
+}
+
+.seat[data-kind="OBSTRUCTED"][data-status="available"] .chair {
+  fill-opacity: 0.6;
+}
+
+/* No browser focus ring or tap flash on click; keyboard focus is shown on the chair below. */
+.seat {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.seat:focus,
 .seat:focus-visible {
   outline: none;
 }
 
-.seat:focus-visible circle {
-  stroke: #ff782d;
-  stroke-width: 3.5;
+.seat:focus-visible .chair {
+  stroke: #6534f5;
+  stroke-width: 2.4;
 }
 
-.mark {
-  text-anchor: middle;
-  dominant-baseline: central;
-  pointer-events: none;
+/* Legend icon */
+
+.glyph {
+  display: block;
+  width: 22px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .seat circle {
+  .chair {
     transition: none;
   }
 }
