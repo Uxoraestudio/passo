@@ -21,9 +21,7 @@ export default async function AsientosPage({
   }
 
   const sectorId = typeof query?.sector === "string" ? query.sector : "";
-  const requestedQty = Math.max(1, Number(typeof query?.qty === "string" ? query.qty : 1) || 1);
-
-  await requireSession(`/eventos/${slug}/asientos/?sector=${encodeURIComponent(sectorId)}&qty=${requestedQty}`);
+  await requireSession(`/eventos/${slug}/asientos/?sector=${encodeURIComponent(sectorId)}`);
 
   const sale = await getEventSale(row);
   const tier = sale.tiers.find((t) => t.id === sectorId && t.numbered);
@@ -37,18 +35,22 @@ export default async function AsientosPage({
     row.venue_map_id ? getEventPlan(row.id) : Promise.resolve(null),
   ]);
   const planSector = plan?.sectors.find((s) => s.id === tier.id && s.seats.length > 0);
-  const qty = Math.min(requestedQty, sale.maxPerOrder, tier.available);
+  // Like the venue's box office: the buyer picks seats freely, up to the order limit.
+  const maxSeats = Math.max(1, Math.min(sale.maxPerOrder, tier.available));
 
   return (
     <>
       <Header />
       <AsientosClient
+        key={tier.id}
         event={toEventCardData(row)}
         eventId={row.id}
         detail={sale.detail}
         slug={slug}
         tier={tier}
-        qty={qty}
+        maxSeats={maxSeats}
+        maxPerOrder={sale.maxPerOrder}
+        tiers={sale.tiers}
         takenSeats={(taken ?? []) as string[]}
         plan={plan && planSector ? { map: plan, sector: planSector } : null}
       />

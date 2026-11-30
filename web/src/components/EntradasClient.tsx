@@ -46,8 +46,15 @@ export default function EntradasClient({
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
 
+  // Numbered sectors are bought on the seat screen (pick seats on the plan);
+  // only general admission sectors are added here by quantity.
+  const numberedTiers = tiers.filter((t) => t.numbered);
+  const generalTiers = tiers.filter((t) => !t.numbered);
+  const seatsHref = (id: string) => `/eventos/${slug}/asientos/?sector=${encodeURIComponent(id)}`;
+  const canPickSeats = (tier: SaleTier) => onSale && tier.status !== "agotado" && tier.available > 0;
+
   const [selections, setSelections] = useState<Record<string, number>>(() => {
-    const tier = tiers.find((t) => t.id === initialTier);
+    const tier = generalTiers.find((t) => t.id === initialTier);
     if (onSale && tier && initialQty > 0) {
       return { [tier.id]: Math.min(initialQty, maxPerOrder, tier.available) };
     }
@@ -56,27 +63,17 @@ export default function EntradasClient({
 
   const totalQty = useMemo(() => Object.values(selections).reduce((a, b) => a + b, 0), [selections]);
 
-  const canAdd = (tier: SaleTier) => {
-    if (!onSale || tier.available <= (selections[tier.id] ?? 0)) return false;
-    // Numbered seats are picked per sector on the next screen, so a numbered
-    // sector is bought on its own; switching sectors replaces the selection.
-    const others = Object.keys(selections).filter((id) => id !== tier.id);
-    const mixes = others.length > 0 && (tier.numbered || tiers.some((t) => others.includes(t.id) && t.numbered));
-    return mixes || totalQty < maxPerOrder;
-  };
+  const canAdd = (tier: SaleTier) => onSale && tier.available > (selections[tier.id] ?? 0) && totalQty < maxPerOrder;
 
   const updateQty = (tierId: string, delta: number) => {
-    const tier = tiers.find((t) => t.id === tierId);
+    const tier = generalTiers.find((t) => t.id === tierId);
     if (!tier) return;
     if (delta > 0 && !canAdd(tier)) return;
     setCheckoutError("");
     setSelections((prev) => {
-      const current = prev[tierId] ?? 0;
-      const next = current + delta;
+      const next = (prev[tierId] ?? 0) + delta;
       if (next < 0) return prev;
-      const others = Object.keys(prev).filter((id) => id !== tierId);
-      const mixes = delta > 0 && others.length > 0 && (tier.numbered || tiers.some((t) => others.includes(t.id) && t.numbered));
-      const updated = mixes ? { [tierId]: 1 } : { ...prev, [tierId]: next };
+      const updated = { ...prev, [tierId]: next };
       if (next === 0) delete updated[tierId];
       return updated;
     });
@@ -85,8 +82,14 @@ export default function EntradasClient({
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [flashId, setFlashId] = useState<string | null>(null);
 
-  // Picking a zone on the map selects it and takes the buyer to its row to set the quantity.
+  // A numbered sector opens its seats; a general one is added and its row brought into view.
   const selectFromMap = (id: string) => {
+    const tier = tiers.find((t) => t.id === id);
+    if (!tier) return;
+    if (tier.numbered) {
+      if (canPickSeats(tier)) router.push(seatsHref(id));
+      return;
+    }
     if ((selections[id] ?? 0) === 0) updateQty(id, 1);
     window.setTimeout(() => {
       const row = rowRefs.current[id];
@@ -112,11 +115,6 @@ export default function EntradasClient({
 
   const handleContinue = async () => {
     if (lines.length === 0 || submitting) return;
-    const numberedLine = lines.find((line) => line.tier.numbered);
-    if (numberedLine) {
-      router.push(`/eventos/${slug}/asientos?sector=${numberedLine.tier.id}&qty=${numberedLine.qty}`);
-      return;
-    }
     setSubmitting(true);
     setCheckoutError("");
     const result = await reserveTickets(
@@ -132,7 +130,7 @@ export default function EntradasClient({
     router.push(`/compra/${result.orderId}/datos/`);
   };
 
-  const continueLabel = lines.some((line) => line.tier.numbered) ? "Elegir asientos" : "Continuar";
+  const continueLabel = "Continuar";
 
   return (
     <main className={styles.main}>
@@ -178,40 +176,16 @@ export default function EntradasClient({
 
       <div className={styles.layout}>
         <div className={styles.content}>
-          <section className={styles.mapCard}>
+          <section className={styles.mapCard} aria-labelledby="map-title">
             <div className={styles.mapHeader}>
               <div>
-                <h2>Mapa Interactivo del Recinto</h2>
-                <p>Haz clic en un sector del plano o selecciónalo en la lista inferior.</p>
+                <h2 id="map-title">Selecciona tu ubicación en el mapa</h2>
+                <p>
+                  {numberedTiers.length > 0
+                    ? "Toca un sector numerado para elegir tus asientos exactos."
+                    : "Toca un sector del plano para agregarlo a tu compra."}
+                </p>
               </div>
-            </div>
-            <div className={styles.mapWrap}>
-              {plan ? (
-                <PlanMap
-                  plan={plan}
-                  activeIds={activeIds}
-                  soldOutIds={tiers.filter((t) => t.status === "agotado").map((t) => t.id)}
-                  onSelect={selectFromMap}
-                  label="Plano del recinto: elige un sector"
-                />
-              ) : (
-                <VenueMap tiers={detail.tiers} activeIds={activeIds} onSelect={selectFromMap} />
-              )}
-            </div>
-            <div className={styles.legend}>
-              {detail.tiers.map((tier) => (
-                <div key={tier.id} className={styles.legendItem}>
-                  <span className={styles.legendDot} style={{ background: tier.color }} />
-                  {tier.name}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className={styles.sectorCard}>
-            <div className={styles.sectorHeader}>
-              <h2>Selecciona tu sector</h2>
-              <span>Máximo {maxPerOrder} entradas por transacción para este evento.</span>
             </div>
             {phaseNotice && !closedReason && (
               <p className={styles.phaseNotice} role="status">
@@ -223,19 +197,60 @@ export default function EntradasClient({
                 {closedReason}
               </p>
             )}
-            <div className={styles.sectorList}>
-              {tiers.map((tier) => {
-                const qty = selections[tier.id] ?? 0;
-                return (
-                  <div
-                    key={tier.id}
-                    ref={(el) => {
-                      rowRefs.current[tier.id] = el;
-                    }}
-                    className={styles.sectorRow}
-                    data-active={qty > 0}
-                    data-flash={flashId === tier.id}
-                  >
+            <div className={styles.mapGrid}>
+              <div className={styles.mapWrap}>
+                {plan ? (
+                  <PlanMap
+                    plan={plan}
+                    activeIds={activeIds}
+                    soldOutIds={tiers.filter((t) => t.status === "agotado").map((t) => t.id)}
+                    onSelect={onSale ? selectFromMap : undefined}
+                    label="Plano del recinto: elige un sector"
+                  />
+                ) : (
+                  <VenueMap tiers={detail.tiers} activeIds={activeIds} onSelect={onSale ? selectFromMap : undefined} interactive={onSale} />
+                )}
+              </div>
+              <ul className={styles.priceLegend} aria-label="Sectores y precios">
+                {tiers.map((tier) => {
+                  const soldOut = tier.status === "agotado";
+                  return (
+                    <li key={tier.id}>
+                      <button
+                        type="button"
+                        className={styles.priceLegendItem}
+                        data-soldout={soldOut}
+                        data-active={activeIds.includes(tier.id)}
+                        disabled={!onSale || soldOut}
+                        onClick={() => selectFromMap(tier.id)}
+                      >
+                        <span className={styles.legendDot} style={{ background: tier.color }} aria-hidden="true" />
+                        <span className={styles.priceLegendName}>
+                          {tier.name}
+                          <small>{soldOut ? "Agotado" : tier.numbered ? "Numerado" : "No numerado"}</small>
+                        </span>
+                        <span className={styles.priceLegendPrice}>
+                          {tier.priceMax && <small>Desde</small>}
+                          {currency(tier.price)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <p className={styles.feeNote}>Precios por entrada. Se suma un cargo por servicio del 10%.</p>
+          </section>
+
+          {numberedTiers.length > 0 && (
+            <section className={styles.sectorCard} aria-labelledby="numbered-title">
+              <div className={styles.sectorHeader}>
+                <h2 id="numbered-title">Entradas numeradas</h2>
+                <span>Eliges tu fila y asiento en el plano del sector. Máximo {maxPerOrder} por compra.</span>
+              </div>
+              <div className={styles.sectorList}>
+                {numberedTiers.map((tier) => (
+                  <div key={tier.id} className={styles.sectorRow}>
                     <div className={styles.sectorInfo}>
                       <span className={styles.sectorDot} style={{ background: tier.color }} />
                       <div>
@@ -244,7 +259,7 @@ export default function EntradasClient({
                           {tier.badge && <span className={styles.sectorBadge} data-presale={Boolean(tier.normalPrice)}>{tier.badge}</span>}
                         </div>
                         <span className={tier.status !== "disponible" ? styles.statusLow : styles.statusOk}>
-                          {tier.status === "agotado" ? "Agotado" : tier.status === "pocas" ? "Pocas unidades" : "Disponible"}
+                          {tier.status === "agotado" ? "Agotado" : tier.status === "pocas" ? "Pocos asientos" : "Asientos disponibles"}
                         </span>
                       </div>
                     </div>
@@ -260,30 +275,92 @@ export default function EntradasClient({
                       </span>
                       <small>+ cargo por servicio</small>
                     </div>
-                    <div className={styles.stepper}>
-                      <button type="button" onClick={() => updateQty(tier.id, -1)} disabled={qty === 0} aria-label={`Restar ${tier.name}`}>
-                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                          <path d="M3.5 8h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    {canPickSeats(tier) ? (
+                      <Link href={seatsHref(tier.id)} className={styles.seatsButton}>
+                        Elegir asientos
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                          <path d="M11.6667 4.16667L17.5 10M17.5 10L11.6667 15.8333M17.5 10H2.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
-                      </button>
-                      <span>{qty}</span>
-                      <button
-                        type="button"
-                        data-role="add"
-                        onClick={() => updateQty(tier.id, 1)}
-                        disabled={!canAdd(tier)}
-                        aria-label={`Sumar ${tier.name}`}
-                      >
-                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                          <path d="M3.5 8h9M8 3.5v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                        </svg>
-                      </button>
-                    </div>
+                      </Link>
+                    ) : (
+                      <span className={styles.seatsButton} aria-disabled="true">
+                        {tier.status === "agotado" ? "Agotado" : "No disponible"}
+                      </span>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {generalTiers.length > 0 && (
+            <section className={styles.sectorCard} aria-labelledby="general-title">
+              <div className={styles.sectorHeader}>
+                <h2 id="general-title">{numberedTiers.length > 0 ? "Entradas no numeradas" : "Selecciona tu sector"}</h2>
+                <span>
+                  {numberedTiers.length > 0 ? "Para comprar entradas no numeradas, elige la cantidad aquí. " : ""}
+                  Máximo {maxPerOrder} entradas por transacción para este evento.
+                </span>
+              </div>
+              <div className={styles.sectorList}>
+                {generalTiers.map((tier) => {
+                  const qty = selections[tier.id] ?? 0;
+                  return (
+                    <div
+                      key={tier.id}
+                      ref={(el) => {
+                        rowRefs.current[tier.id] = el;
+                      }}
+                      className={styles.sectorRow}
+                      data-active={qty > 0}
+                      data-flash={flashId === tier.id}
+                    >
+                      <div className={styles.sectorInfo}>
+                        <span className={styles.sectorDot} style={{ background: tier.color }} />
+                        <div>
+                          <div className={styles.sectorNameRow}>
+                            <span className={styles.sectorName}>{tier.name}</span>
+                            {tier.badge && <span className={styles.sectorBadge} data-presale={Boolean(tier.normalPrice)}>{tier.badge}</span>}
+                          </div>
+                          <span className={tier.status !== "disponible" ? styles.statusLow : styles.statusOk}>
+                            {tier.status === "agotado" ? "Agotado" : tier.status === "pocas" ? "Pocas unidades" : "Disponible"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className={styles.sectorPrice}>
+                        {tier.normalPrice && (
+                          <s className={styles.normalPrice} aria-label={`Precio normal ${currency(tier.normalPrice)}`}>
+                            {currency(tier.normalPrice)}
+                          </s>
+                        )}
+                        <span>{currency(tier.price)}</span>
+                        <small>+ cargo por servicio</small>
+                      </div>
+                      <div className={styles.stepper}>
+                        <button type="button" onClick={() => updateQty(tier.id, -1)} disabled={qty === 0} aria-label={`Restar ${tier.name}`}>
+                          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M3.5 8h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                          </svg>
+                        </button>
+                        <span>{qty}</span>
+                        <button
+                          type="button"
+                          data-role="add"
+                          onClick={() => updateQty(tier.id, 1)}
+                          disabled={!canAdd(tier)}
+                          aria-label={`Sumar ${tier.name}`}
+                        >
+                          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M3.5 8h9M8 3.5v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className={styles.summary}>
@@ -309,7 +386,11 @@ export default function EntradasClient({
           </div>
 
           {lines.length === 0 ? (
-            <p className={styles.emptySummary}>Selecciona un sector para ver el resumen de tu compra.</p>
+            <p className={styles.emptySummary}>
+              {numberedTiers.length > 0
+                ? "Elige un sector en el mapa. En los numerados seleccionas tus asientos en el siguiente paso."
+                : "Selecciona un sector para ver el resumen de tu compra."}
+            </p>
           ) : (
             <div className={styles.summaryLines}>
               {lines.map(({ tier, qty }) => (

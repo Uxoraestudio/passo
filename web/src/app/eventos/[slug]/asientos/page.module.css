@@ -1111,3 +1111,73 @@
     transition: none;
   }
 }
+
+/* "Cambia el sector" minimap */
+
+.switcher {
+  padding: 18px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid var(--color-gray-100);
+}
+
+.switcherTitle {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--color-gray-900);
+}
+
+.switcherHint {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-gray-500);
+}
+
+.minimap {
+  width: min(100%, 210px);
+  margin: 12px auto 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #1a0b2c, #2a1145);
+}
+
+/* Other sectors fade so the current one reads at a glance. */
+.minimap [data-active="false"] polygon {
+  fill-opacity: 0.35;
+}
+
+.minimap [data-active="false"][data-interactive="true"]:hover polygon {
+  fill-opacity: 0.8;
+}
+
+.backToMap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 12px;
+  border-radius: 12px;
+  border: 1px solid #e4dcfd;
+  background: #f6f2ff;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--color-purple);
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.backToMap:hover {
+  background: #ede6ff;
+  border-color: var(--color-purple);
+}
+
+.backToMap:focus-visible {
+  outline: 2px solid var(--color-purple);
+  outline-offset: 2px;
+}
+
+.backToMap svg {
+  width: 16px;
+  height: 16px;
+}
