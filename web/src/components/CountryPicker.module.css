@@ -108,14 +108,28 @@
   transform: translateY(-2px);
 }
 
-.option[data-soon]:hover {
-  border-color: rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.09);
+/* Venezuela: not available yet, so no hover, no pointer. */
+.option[data-soon] {
+  cursor: default;
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.03);
 }
 
-.option:focus-visible,
-.primary:focus-visible,
-.secondary:focus-visible {
+.option[data-soon]:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+  transform: none;
+}
+
+.option[data-soon] .flag {
+  opacity: 0.7;
+}
+
+.option[data-soon] .optionText b {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.option:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
@@ -126,12 +140,6 @@
   height: 36px;
   border-radius: 6px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 4px 10px rgba(0, 0, 0, 0.3);
-}
-
-.flagLarge {
-  width: 72px;
-  height: 48px;
-  margin-bottom: 6px;
 }
 
 .optionText {
@@ -146,11 +154,6 @@
   font-size: 20px;
 }
 
-.optionText small {
-  font-size: 13.5px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
 .arrow {
   font-size: 22px;
   color: var(--color-orange);
@@ -162,46 +165,4 @@
   background: rgba(101, 52, 245, 0.35);
   font-weight: 700;
   font-size: 12px;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.primary,
-.secondary {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-  height: 48px;
-  padding: 0 24px;
-  border-radius: 999px;
-  font: inherit;
-  font-weight: 700;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.primary {
-  border: 0;
-  background: var(--color-orange);
-  color: #fff;
-}
-
-.primary:hover {
-  filter: brightness(1.05);
-}
-
-.secondary {
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: transparent;
-  color: #fff;
-}
-
-.secondary:hover {
-  background: rgba(255, 255, 255, 0.08);
 }

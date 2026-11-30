@@ -6,7 +6,7 @@ import WorldMap, { type MapCountry } from "./WorldMap";
 
 /**
  * aforiq.com: where are you visiting from? Chile goes to aforiq.cl;
- * Venezuela is coming soon.
+ * Venezuela is shown as coming soon and can't be chosen yet.
  */
 function ChileFlag() {
   return (
@@ -22,7 +22,7 @@ function ChileFlag() {
   );
 }
 
-function VenezuelaFlag({ large = false }: { large?: boolean }) {
+function VenezuelaFlag() {
   const stars = [
     [11.01, 12.7],
     [11.72, 11.38],
@@ -34,7 +34,7 @@ function VenezuelaFlag({ large = false }: { large?: boolean }) {
     [18.99, 12.7],
   ];
   return (
-    <svg viewBox="0 0 30 20" aria-hidden="true" className={`${styles.flag} ${large ? styles.flagLarge : ""}`}>
+    <svg viewBox="0 0 30 20" aria-hidden="true" className={styles.flag}>
       <rect width="30" height="6.67" fill="#ffcc00" />
       <rect y="6.67" width="30" height="6.67" fill="#00247d" />
       <rect y="13.33" width="30" height="6.67" fill="#cf142b" />
@@ -46,13 +46,10 @@ function VenezuelaFlag({ large = false }: { large?: boolean }) {
 }
 
 export default function CountryPicker({ logoUrl, chileUrl }: { logoUrl: string | null; chileUrl: string }) {
-  const [view, setView] = useState<"choose" | "venezuela">("choose");
   const [pointing, setPointing] = useState<MapCountry | null>(null);
-  const point = (country: MapCountry | null) => ({
+  const point = (country: MapCountry) => ({
     onMouseEnter: () => setPointing(country),
     onMouseLeave: () => setPointing(null),
-    onFocus: () => setPointing(country),
-    onBlur: () => setPointing(null),
   });
 
   return (
@@ -66,49 +63,30 @@ export default function CountryPicker({ logoUrl, chileUrl }: { logoUrl: string |
           <span className={styles.logoText}>aforiq</span>
         )}
 
-        {view === "choose" ? (
-          <>
-            <h1 className={styles.title}>¿Desde dónde nos visitas?</h1>
-            <p className={styles.subtitle}>Elige tu país para ver los eventos y comprar tus entradas.</p>
+        <h1 className={styles.title}>¿Desde dónde nos visitas?</h1>
+        <p className={styles.subtitle}>Elige tu país para ver los eventos y comprar tus entradas.</p>
 
-            <WorldMap active={pointing} />
+        <WorldMap active={pointing} />
 
-            <div className={styles.options}>
-              <a href={chileUrl} className={styles.option} {...point("chile")}>
-                <ChileFlag />
-                <span className={styles.optionText}>
-                  <b>Chile</b>
-                  <small>Eventos y entradas en pesos chilenos</small>
-                </span>
-                <span className={styles.arrow} aria-hidden="true">
-                  →
-                </span>
-              </a>
-              <button type="button" className={styles.option} data-soon onClick={() => setView("venezuela")} {...point("venezuela")}>
-                <VenezuelaFlag />
-                <span className={styles.optionText}>
-                  <b>Venezuela</b>
-                  <small>Muy pronto</small>
-                </span>
-                <span className={styles.soonTag}>Pronto</span>
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <VenezuelaFlag large />
-            <h1 className={styles.title}>Muy pronto en Venezuela</h1>
-            <p className={styles.subtitle}>Estamos preparando Aforiq para Venezuela. Mientras tanto, puedes ver los eventos que tenemos en Chile.</p>
-            <div className={styles.actions}>
-              <a href={chileUrl} className={styles.primary}>
-                Ver eventos en Chile
-              </a>
-              <button type="button" className={styles.secondary} onClick={() => setView("choose")}>
-                Volver
-              </button>
-            </div>
-          </>
-        )}
+        <div className={styles.options}>
+          <a href={chileUrl} className={styles.option} {...point("chile")} onFocus={() => setPointing("chile")} onBlur={() => setPointing(null)}>
+            <ChileFlag />
+            <span className={styles.optionText}>
+              <b>Chile</b>
+            </span>
+            <span className={styles.arrow} aria-hidden="true">
+              →
+            </span>
+          </a>
+          {/* Not open yet: shown, but not a link or button. */}
+          <div className={styles.option} data-soon aria-disabled="true" {...point("venezuela")}>
+            <VenezuelaFlag />
+            <span className={styles.optionText}>
+              <b>Venezuela</b>
+            </span>
+            <span className={styles.soonTag}>Pronto</span>
+          </div>
+        </div>
       </div>
     </main>
   );
