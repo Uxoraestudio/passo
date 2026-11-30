@@ -117,22 +117,28 @@
   fill: rgba(255, 255, 255, 0.65);
 }
 
-/* Phones: a close-up of the Americas. The box shows map units
-   x 180–510 and y 95–375 (of 1000 × 375), so the map is drawn 1000/330
-   times the box width and shifted left and up by 180 and 95 units.
-   Vertical margins in % are relative to the width, like the horizontal ones. */
+/* Phones: a close-up of the Americas whose height follows the screen, so the
+   title, map and both countries fit without scrolling. The box shows map
+   rows y 95–375 (280 of 375 units) and is centred on x 345 (South America). */
 @media (max-width: 600px) {
   .wrap {
-    aspect-ratio: 330 / 280;
+    position: relative;
+    width: 100%;
+    height: clamp(150px, calc(100dvh - 400px), 300px);
+    aspect-ratio: auto;
+    margin: 0;
     overflow: hidden;
     mask-image: radial-gradient(ellipse 80% 85% at 50% 50%, #000 60%, transparent 100%);
   }
 
   .map {
-    width: 303%;
-    height: auto;
-    margin-left: -54.5%;
-    margin-top: -28.8%;
+    position: absolute;
+    top: -33.9%;
+    left: 50%;
+    width: auto;
+    height: 133.9%;
+    aspect-ratio: 1000 / 375;
+    transform: translateX(-34.5%);
   }
 }
 

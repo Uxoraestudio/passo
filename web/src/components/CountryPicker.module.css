@@ -166,3 +166,40 @@
   font-weight: 700;
   font-size: 12px;
 }
+
+/* Phones: tighter spacing so the whole choice fits on one screen. */
+@media (max-width: 600px) {
+  .page {
+    padding: 20px 16px;
+  }
+
+  .content {
+    gap: 10px;
+  }
+
+  .logo,
+  .logoText {
+    margin-bottom: 6px;
+  }
+
+  .logo {
+    height: 34px;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+
+  .subtitle {
+    font-size: 14.5px;
+  }
+
+  .options {
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .option {
+    padding: 14px 16px;
+  }
+}
