@@ -23,6 +23,10 @@ import { mapCapacity, type ElementKind, type Point, type VenueMap, type VenueMap
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
 import { addElement, addSection, applyGeneration, deleteItems, parseSeatRef, translateItems, updateSection, type SelectionItem } from "./contentOps";
 import { defaultParams, generateSeats, mergeWithManual, seatRadiusPx, type GeneratorParams } from "./seatGenerator";
+import { buildZone, hasAutoOutline, outlineAround, outlinePad, type ZoneForm } from "./zoneBuilder";
+import NewZoneDialog from "./NewZoneDialog";
+import BuyerPreview from "./BuyerPreview";
+import { reviewMap, type Issue } from "./mapReview";
 import SeatGeneratorPanel from "./SeatGeneratorPanel";
 import { defaultLayers, type Layers, type Tool } from "./editorTypes";
 import { scaleFromCalibration } from "./geometry";
@@ -82,6 +86,9 @@ export default function VenueMapEditor({ venueId }: { venueId: string }) {
   const [layers, setLayers] = useState<Layers>(defaultLayers);
   const [generator, setGenerator] = useState<{ sectionId: string; params: GeneratorParams; prefix: string } | null>(null);
   const [gridStep, setGridStep] = useState(50);
+  const [zoneOpen, setZoneOpen] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [snap, setSnap] = useState(false);
 
   const [busy, setBusy] = useState<null | "save" | "publish" | "version" | "upload">(null);
@@ -93,8 +100,10 @@ export default function VenueMapEditor({ venueId }: { venueId: string }) {
   const [autoSaveFailed, setAutoSaveFailed] = useState<VenueMapContent | null>(null);
 
   const readOnly = !canEdit || map?.status !== "draft";
-  // Sections the database would refuse to publish: seated without seats, or GA without capacity.
-  const blockers = content.sections.filter((s) => (s.kind === "SEATED" ? s.seats.length === 0 : !(Number(s.capacity) > 0)));
+  // Review of the plan: errors stop publishing, warnings are shown before it.
+  const issues = useMemo(() => reviewMap(content), [content]);
+  const errors = issues.filter((i) => i.level === "error");
+  const warnings = issues.filter((i) => i.level === "warn");
   const dirty = content !== saved;
   const imageUrl = useMemo(() => (content.imagePath ? venueMapImageUrl(content.imagePath) : null), [content.imagePath]);
 
@@ -377,10 +386,45 @@ export default function VenueMapEditor({ venueId }: { venueId: string }) {
   const applyGenerator = () => {
     if (!generator || !genMerged) return;
     // Prefix and seats change together: one undo step, labels always match the sector prefix.
-    commit(applyGeneration(updateSection(content, generator.sectionId, { seatPrefix: generator.prefix }), generator.sectionId, genMerged.rows, genMerged.seats, generator.params));
+    // Zones made from numbers keep their outline hugging the seats.
+    const auto = genSection ? hasAutoOutline(genSection) : false;
+    const patch = auto
+      ? { seatPrefix: generator.prefix, polygon: outlineAround(genMerged.seats, generator.params.rotation, size, outlinePad(size, content.scaleMPerPx)) }
+      : { seatPrefix: generator.prefix };
+    commit(
+      applyGeneration(updateSection(content, generator.sectionId, patch), generator.sectionId, genMerged.rows, genMerged.seats, {
+        ...generator.params,
+        ...(auto ? { autoOutline: true } : {}),
+      })
+    );
     setSelection([{ kind: "section", id: generator.sectionId }]);
     flash("ok", `${genMerged.seats.length.toLocaleString("es-CL")} asientos aplicados. Recuerda guardar.`);
     setGenerator(null);
+  };
+
+  const goToSection = (id: string | null) => {
+    if (!id) return;
+    setGenerator(null);
+    setSelection([{ kind: "section", id }]);
+    setTool("select");
+  };
+  const seatedWithSeats = content.sections.filter((s) => s.kind === "SEATED" && s.seats.length > 0);
+  const previewSection = previewId ? seatedWithSeats.find((s) => s.id === previewId) : undefined;
+  const previewIssues = previewSection ? issues.filter((i) => i.sectionId === previewSection.id) : [];
+
+  const createZone = (form: ZoneForm) => {
+    const section = buildZone(form, content);
+    commit({ ...content, sections: [...content.sections, section] });
+    setSelection([{ kind: "section", id: section.id }]);
+    setTool("select");
+    setZoneOpen(false);
+    const total = section.kind === "SEATED" ? section.seats.length : section.capacity ?? 0;
+    flash(
+      "ok",
+      section.kind === "SEATED"
+        ? `«${section.name}» creada con ${total.toLocaleString("es-CL")} asientos en ${section.rows.length} filas. Arrástrala a su lugar en el plano y gírala si hace falta.`
+        : `«${section.name}» creada para ${total.toLocaleString("es-CL")} personas. Arrástrala y ajusta su forma en el plano.`
+    );
   };
 
   if (load.state === "loading") return <SkeletonEditor label="Cargando recinto…" />;
@@ -553,6 +597,10 @@ export default function VenueMapEditor({ venueId }: { venueId: string }) {
                 onSelect={setSelection}
                 onUploadImage={uploadImage}
                 onOpenGenerator={openGenerator}
+                onNewZone={() => setZoneOpen(true)}
+                onPreview={setPreviewId}
+                onReview={() => setReviewOpen(true)}
+                reviewCounts={{ errors: errors.length, warnings: warnings.length }}
               />
             )}
             <LayersPanel
@@ -567,6 +615,63 @@ export default function VenueMapEditor({ venueId }: { venueId: string }) {
           </aside>
         </div>
       )}
+
+      <ConfirmDialog
+        open={reviewOpen}
+        kind="form"
+        wide
+        icon={errors.length ? "error" : warnings.length ? "warning" : "check_circle"}
+        title="Revisión del plano"
+        onClose={() => setReviewOpen(false)}
+        actions={[{ label: "Cerrar", variant: "primary", onClick: () => setReviewOpen(false), autoFocus: true }]}
+      >
+        {issues.length === 0 ? (
+          <p>Todo en orden: las zonas tienen asientos o capacidad, las filas están numeradas y miran hacia el escenario.</p>
+        ) : (
+          <>
+            <p>
+              {errors.length > 0
+                ? "Los problemas en rojo impiden publicar; los avisos en amarillo no, pero el comprador los notaría."
+                : "Nada impide publicar, pero el comprador notaría estos avisos."}
+            </p>
+            <IssueList issues={issues} onGo={(id) => { goToSection(id); setReviewOpen(false); }} />
+          </>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={previewSection !== undefined}
+        kind="form"
+        wide
+        icon="visibility"
+        title={previewSection ? `Así lo verá el comprador · ${previewSection.name}` : "Vista del comprador"}
+        onClose={() => setPreviewId(null)}
+        actions={[{ label: "Cerrar", variant: "primary", onClick: () => setPreviewId(null), autoFocus: true }]}
+      >
+        {previewSection && (
+          <>
+            <div className={styles.previewHead}>
+              <p>
+                {previewSection.seats.length.toLocaleString("es-CL")} asientos. Es el mismo dibujo de la página de compra; los grises están bloqueados.
+              </p>
+              {seatedWithSeats.length > 1 && (
+                <Select
+                  size="sm"
+                  width="auto"
+                  aria-label="Zona"
+                  value={previewSection.id}
+                  onChange={setPreviewId}
+                  options={seatedWithSeats.map((s) => ({ value: s.id, label: s.name }))}
+                />
+              )}
+            </div>
+            <BuyerPreview section={previewSection} elements={content.elements} width={content.imageWidth} height={content.imageHeight} />
+            {previewIssues.length > 0 && <IssueList issues={previewIssues} />}
+          </>
+        )}
+      </ConfirmDialog>
+
+      <NewZoneDialog open={zoneOpen} existingNames={content.sections.map((s) => s.name)} onClose={() => setZoneOpen(false)} onCreate={createZone} />
 
       <ConfirmDialog
         open={calibration !== null}
@@ -596,42 +701,43 @@ export default function VenueMapEditor({ venueId }: { venueId: string }) {
       </ConfirmDialog>
 
       <ConfirmDialog
-        open={confirm?.kind === "publish" && blockers.length > 0}
+        open={confirm?.kind === "publish" && errors.length > 0}
         icon="info"
         title="Todavía no se puede publicar"
         onClose={() => setConfirm(null)}
-        details={blockers.map((s) => `${s.name}: ${s.kind === "SEATED" ? "no tiene asientos" : "no tiene capacidad"}`)}
-        actions={[
-          {
-            label: "Ir al primer sector",
-            variant: "soft",
-            onClick: () => {
-              setSelection([{ kind: "section", id: blockers[0].id }]);
-              setConfirm(null);
-            },
-          },
-          { label: "Entendido", variant: "primary", onClick: () => setConfirm(null), autoFocus: true },
-        ]}
+        actions={[{ label: "Entendido", variant: "primary", onClick: () => setConfirm(null), autoFocus: true }]}
       >
-        <p>
-          Cada sector necesita capacidad. Los sectores «con asientos numerados» la obtienen de sus asientos, que se crearán con el generador de asientos (próxima etapa). Si quieres publicar ahora, cambia esos sectores a «Entrada general» e indica cuántas personas caben.
-        </p>
+        <p>Corrige estos problemas y vuelve a publicar:</p>
+        <IssueList issues={errors} onGo={(id) => { goToSection(id); setConfirm(null); }} />
       </ConfirmDialog>
 
       <ConfirmDialog
-        open={confirm?.kind === "publish" && blockers.length === 0}
+        open={confirm?.kind === "publish" && errors.length === 0}
         icon="publish"
         title={`¿Publicar la versión ${map?.version ?? ""}?`}
         busy={busy === "publish" || busy === "save"}
         onClose={() => setConfirm(null)}
         actions={[
           { label: "Cancelar", variant: "soft", onClick: () => setConfirm(null), autoFocus: true },
-          { label: dirty ? "Guardar y publicar" : "Publicar", variant: "primary", onClick: publish, busyLabel: "Publicando…" },
+          {
+            label: warnings.length ? (dirty ? "Guardar y publicar igual" : "Publicar igual") : dirty ? "Guardar y publicar" : "Publicar",
+            variant: "primary",
+            onClick: publish,
+            busyLabel: "Publicando…",
+          },
         ]}
       >
         <p>
           Una versión publicada queda congelada y se puede usar en eventos. Para cambiarla después, crearás una versión nueva; los eventos que ya la usan no se verán afectados.
         </p>
+        {warnings.length > 0 && (
+          <>
+            <p style={{ marginTop: 12 }}>
+              <b>Antes de publicar, revisa {warnings.length === 1 ? "este aviso" : `estos ${warnings.length} avisos`}:</b> no impiden publicar, pero el comprador los notaría.
+            </p>
+            <IssueList issues={warnings} onGo={(id) => { goToSection(id); setConfirm(null); }} />
+          </>
+        )}
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -671,5 +777,24 @@ export default function VenueMapEditor({ venueId }: { venueId: string }) {
         </p>
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** Issues with a «Ver zona» link that selects the zone on the plan. */
+function IssueList({ issues, onGo }: { issues: Issue[]; onGo?: (sectionId: string) => void }) {
+  return (
+    <ul className={styles.issueList}>
+      {issues.map((issue, i) => (
+        <li key={i} className={styles.issue} data-level={issue.level}>
+          <MaterialIcon decorative name={issue.level === "error" ? "error" : "warning"} />
+          <span className={styles.issueText}>{issue.text}</span>
+          {onGo && issue.sectionId && (
+            <button type="button" className={styles.issueGo} onClick={() => onGo(issue.sectionId!)}>
+              Ver zona
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

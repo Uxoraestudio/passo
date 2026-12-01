@@ -131,9 +131,27 @@ export function applyGeneration(c: VenueMapContent, sectionId: string, rows: Row
 
 const shift = ([x, y]: Point, dx: number, dy: number): Point => [clamp01(x + dx), clamp01(y + dy)];
 
+/**
+ * Keeps the generator's own placement in step with the block when the section
+ * moves or turns, so «Regenerar» rebuilds it where it is now (not where it
+ * was first generated). Sections without a fixed centre follow their outline anyway.
+ */
+function moveGenerator(g: Section["generator"], mapCenter: (p: Point) => Point, turn = 0, scaleX = 1, scaleY = 1): Section["generator"] {
+  if (!g) return g;
+  const next: Record<string, unknown> = { ...g };
+  const center = g.center as Point | null | undefined;
+  if (Array.isArray(center)) next.center = mapCenter(center);
+  if (turn && typeof g.rotation === "number") next.rotation = Math.round((((g.rotation + turn) % 360) + 360) % 360 * 10) / 10;
+  if (typeof g.seatSpacing === "number" && scaleX !== 1) next.seatSpacing = g.seatSpacing * scaleX;
+  if (typeof g.rowSpacing === "number" && scaleY !== 1) next.rowSpacing = g.rowSpacing * scaleY;
+  if (typeof g.arcRadius === "number" && scaleY !== 1) next.arcRadius = g.arcRadius * scaleY;
+  return next;
+}
+
 function translateSection(s: Section, dx: number, dy: number): Section {
   return {
     ...s,
+    generator: moveGenerator(s.generator, (p) => shift(p, dx, dy)),
     polygon: s.polygon.map((p) => shift(p, dx, dy)),
     labelPoint: s.labelPoint ? shift(s.labelPoint, dx, dy) : null,
     seats: s.seats.map((seat) => {
@@ -176,8 +194,12 @@ export function translateItems(c: VenueMapContent, sel: SelectionItem[], dx: num
 export function transformSection(c: VenueMapContent, id: string, matrix: number[]): VenueMapContent {
   const size = sizeOf(c);
   const map = (p: Point): Point => toNorm(applyMatrix(matrix, toWorld(p, size)), size);
+  // Konva matrix [a, b, c, d, e, f]: rotation and the scale along each axis.
+  const [a, b, cc, d] = matrix;
+  const turn = (Math.atan2(b, a) * 180) / Math.PI;
   return updateSectionWith(c, id, (s) => ({
     ...s,
+    generator: moveGenerator(s.generator, map, turn, Math.hypot(a, b), Math.hypot(cc, d)),
     polygon: s.polygon.map(map),
     labelPoint: s.labelPoint ? map(s.labelPoint) : null,
     seats: s.seats.map((seat) => {

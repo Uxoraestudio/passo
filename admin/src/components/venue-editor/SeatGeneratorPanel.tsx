@@ -129,6 +129,8 @@ export default function SeatGeneratorPanel(props: Props) {
   const fromUnit = (v: number) => (scaleMPerPx ? v / scaleMPerPx : v);
   const total = result.seats.length - props.dropped + props.manualCount;
   const blocked = result.duplicates.length > 0 || total === 0 || total > GENERATOR_LIMITS.seats;
+  // Zones made from numbers: the outline follows the seats, nothing to clip.
+  const autoOutline = Boolean((section.generator as { autoOutline?: boolean } | null)?.autoOutline);
 
   return (
     <section className={styles.panelCard} aria-labelledby="generador-titulo">
@@ -154,6 +156,16 @@ export default function SeatGeneratorPanel(props: Props) {
             set({ seatsPerRowList: list.length ? list : null, rows: list.length ? Math.max(params.rows, list.length) : params.rows });
           }}
         />
+        <div className={styles.fieldRow}>
+          <LiveText label="Pasillo después del asiento" initial={params.aisles.join(", ")} placeholder="Ej: 6, 14" onValue={(text) => set({ aisles: parseList(text) })} />
+          <Num label="Ancho del pasillo" value={params.aisleWidth} step={0.5} min={0} suffix="asientos" onChange={(v) => set({ aisleWidth: Math.max(0, v) })} />
+        </div>
+      </fieldset>
+
+      <details className={styles.advanced}>
+        <summary>Ajustes avanzados: medidas, forma y giro</summary>
+      <fieldset className={styles.group}>
+        <legend>Medidas</legend>
         <div className={styles.fieldRow}>
           <Num label="Entre asientos" value={toUnit(params.seatSpacing)} step={scaleMPerPx ? 0.05 : 1} min={0} suffix={unit} onChange={(v) => set({ seatSpacing: fromUnit(v) })} />
           <Num label="Entre filas" value={toUnit(params.rowSpacing)} step={scaleMPerPx ? 0.05 : 1} min={0} suffix={unit} onChange={(v) => set({ rowSpacing: fromUnit(v) })} />
@@ -199,15 +211,14 @@ export default function SeatGeneratorPanel(props: Props) {
             Orientar hacia el escenario
           </button>
         )}
-        <div className={styles.fieldRow}>
-          <LiveText label="Pasillo después del asiento" initial={params.aisles.join(", ")} placeholder="Ej: 6, 14" onValue={(text) => set({ aisles: parseList(text) })} />
-          <Num label="Ancho del pasillo" value={params.aisleWidth} step={0.5} min={0} suffix="asientos" onChange={(v) => set({ aisleWidth: Math.max(0, v) })} />
-        </div>
-        <label className={styles.checkField}>
-          <input type="checkbox" checked={params.clip} onChange={(e) => set({ clip: e.target.checked })} />
-          Recortar los asientos que quedan fuera del sector
-        </label>
+        {!autoOutline && (
+          <label className={styles.checkField}>
+            <input type="checkbox" checked={params.clip} onChange={(e) => set({ clip: e.target.checked })} />
+            Recortar los asientos que quedan fuera del sector
+          </label>
+        )}
       </fieldset>
+      </details>
 
       <fieldset className={styles.group}>
         <legend>Numeración</legend>

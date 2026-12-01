@@ -6,6 +6,7 @@ import Select from "@/components/Select";
 import { mapCapacity, sectionCapacity, type ElementKind, type MapElement, type Section, type VenueMapContent } from "@/lib/venue-map-types";
 import { deleteItems, ELEMENT_COLORS, ELEMENT_LABELS, parseSeatRef, seatRef, updateElement, updateSeats, updateSection, type SelectionItem } from "./contentOps";
 import { MAP_IMAGE_TYPES } from "@/lib/venue-maps-data";
+import { hasAutoOutline } from "./zoneBuilder";
 import styles from "./VenueEditor.module.css";
 
 /** Text/number input that commits on blur or Enter, so one edit is one undo step. */
@@ -72,6 +73,13 @@ type Props = {
   onSelect: (selection: SelectionItem[]) => void;
   onUploadImage: (file: File) => void;
   onOpenGenerator: (sectionId: string) => void;
+  /** «Nueva zona»: create a zone from rows and seats. */
+  onNewZone: () => void;
+  /** Opens the buyer's view of a zone (read-only copy of the web seat chart). */
+  onPreview: (sectionId: string) => void;
+  /** Opens the plan review; issues found right now (errors / warnings). */
+  onReview: () => void;
+  reviewCounts: { errors: number; warnings: number };
 };
 
 export default function PropertiesPanel(props: Props) {
@@ -103,7 +111,7 @@ export default function PropertiesPanel(props: Props) {
   return <MapProps {...props} onPickSection={(id) => onSelect([{ kind: "section", id }])} />;
 }
 
-function MapProps({ content, readOnly, uploading, onCommit, onUploadImage, onPickSection }: Props & { onPickSection: (id: string) => void }) {
+function MapProps({ content, readOnly, uploading, onCommit, onUploadImage, onPickSection, onNewZone, onReview, reviewCounts }: Props & { onPickSection: (id: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const scale = content.scaleMPerPx;
   return (
@@ -152,8 +160,17 @@ function MapProps({ content, readOnly, uploading, onCommit, onUploadImage, onPic
         <h3 id="sectores-titulo" className={styles.panelTitle}>
           Sectores <span className={styles.count}>{content.sections.length}</span>
         </h3>
+        {!readOnly && (
+          <button type="button" className={styles.primaryButton} onClick={onNewZone}>
+            <MaterialIcon decorative name="add" />
+            Nueva zona
+          </button>
+        )}
         {content.sections.length === 0 ? (
-          <p className={styles.muted}>Dibuja el primer sector con la herramienta «Dibujar sector» (P): haz clic en cada esquina y cierra en el primer punto.</p>
+          <p className={styles.muted}>
+            Con «Nueva zona» indicas cuántas filas y asientos tiene (o cuántas personas caben) y aparece lista en el plano para arrastrarla a su lugar.
+            También puedes dibujar el contorno a mano con «Dibujar sector» (P).
+          </p>
         ) : (
           <ul className={styles.sectionList}>
             {content.sections.map((s) => (
@@ -176,6 +193,21 @@ function MapProps({ content, readOnly, uploading, onCommit, onUploadImage, onPic
         <p className={styles.total}>
           Capacidad total <b>{mapCapacity(content).toLocaleString("es-CL")}</b>
         </p>
+        {content.sections.length > 0 && (
+          <button
+            type="button"
+            className={styles.reviewButton}
+            data-tone={reviewCounts.errors ? "error" : reviewCounts.warnings ? "warn" : "ok"}
+            onClick={onReview}
+          >
+            <MaterialIcon decorative name={reviewCounts.errors ? "error" : reviewCounts.warnings ? "warning" : "check_circle"} />
+            {reviewCounts.errors
+              ? `${reviewCounts.errors} ${reviewCounts.errors === 1 ? "problema impide" : "problemas impiden"} publicar`
+              : reviewCounts.warnings
+                ? `${reviewCounts.warnings} ${reviewCounts.warnings === 1 ? "aviso" : "avisos"} para revisar`
+                : "Revisión sin problemas"}
+          </button>
+        )}
       </section>
 
       <section className={styles.panelCard}>
@@ -196,7 +228,7 @@ function MapProps({ content, readOnly, uploading, onCommit, onUploadImage, onPic
   );
 }
 
-function SectionProps({ content, readOnly, onCommit, onOpenGenerator, section }: Props & { section: Section }) {
+function SectionProps({ content, readOnly, onCommit, onOpenGenerator, onPreview, section }: Props & { section: Section }) {
   const set = (patch: Partial<Section>) => onCommit(updateSection(content, section.id, patch));
   const area = content.scaleMPerPx ? polygonAreaPx(section, content.imageWidth, content.imageHeight) * content.scaleMPerPx ** 2 : null;
   return (
@@ -269,7 +301,13 @@ function SectionProps({ content, readOnly, onCommit, onOpenGenerator, section }:
           {!readOnly && (
             <button type="button" className={styles.primaryButton} onClick={() => onOpenGenerator(section.id)}>
               <MaterialIcon decorative name="event_seat" />
-              {section.seats.length ? "Regenerar asientos" : "Generar asientos"}
+              {section.seats.length ? "Cambiar filas y asientos" : "Generar asientos"}
+            </button>
+          )}
+          {section.seats.length > 0 && (
+            <button type="button" className={styles.secondaryButton} onClick={() => onPreview(section.id)}>
+              <MaterialIcon decorative name="visibility" />
+              Ver como el comprador
             </button>
           )}
         </>
@@ -279,7 +317,11 @@ function SectionProps({ content, readOnly, onCommit, onOpenGenerator, section }:
       </p>
       {!readOnly && (
         <>
-          <p className={styles.hint}>Arrastra los puntos naranjos para ajustar la forma. Doble clic en un borde agrega un punto; Alt + clic en un punto lo elimina.</p>
+          <p className={styles.hint}>
+            {hasAutoOutline(section)
+              ? "Arrastra la zona para moverla y usa las esquinas del recuadro para girarla. Su contorno se ajusta solo a los asientos cada vez que cambias filas y asientos."
+              : "Arrastra los puntos naranjos para ajustar la forma. Doble clic en un borde agrega un punto; Alt + clic en un punto lo elimina."}
+          </p>
           <button type="button" className={styles.dangerButton} onClick={() => onCommit(deleteItems(content, [{ kind: "section", id: section.id }]))}>
             <MaterialIcon decorative name="delete" />
             Eliminar sector

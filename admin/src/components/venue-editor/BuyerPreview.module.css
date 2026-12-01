@@ -1,0 +1,78 @@
+/* Same look as the buyer's chart (web/src/components/PlanSeatPicker.module.css). */
+.frame {
+  width: 100%;
+  aspect-ratio: var(--chart-ratio, 4 / 3);
+  max-height: min(62vh, 560px);
+  min-height: 220px;
+  border-radius: 16px;
+  background: #faf9ff;
+  border: 1px solid #ece8f8;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.empty {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #625d75;
+}
+
+.stage {
+  fill: #1c1a2a;
+}
+
+.stageLabel {
+  fill: #fff;
+  font-size: 0.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.rowLabels text {
+  fill: #8b84a6;
+  font-size: 0.46px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.chair {
+  fill: var(--seat);
+  stroke: rgba(20, 9, 36, 0.18);
+  stroke-width: 0.8;
+}
+
+.chairDetail {
+  fill: none;
+  stroke: rgba(20, 9, 36, 0.28);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.accessDot {
+  fill: #fff;
+}
+
+.seat[data-status="taken"] .chair {
+  fill: #dcd8e6;
+  stroke: rgba(20, 9, 36, 0.06);
+}
+
+.seat[data-status="taken"] .chairDetail {
+  stroke: rgba(20, 9, 36, 0.1);
+}
+
+.seat[data-kind="ACCESSIBLE"][data-status="available"] .chair {
+  fill: #2563eb;
+}
+
+.seat[data-kind="OBSTRUCTED"][data-status="available"] .chair {
+  fill-opacity: 0.6;
+}
