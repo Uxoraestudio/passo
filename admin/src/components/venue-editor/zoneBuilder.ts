@@ -131,11 +131,22 @@ const STAGE_POINT = (content: VenueMapContent): Point | null => {
   return [g.x + g.w / 2, g.y + g.h / 2];
 };
 
+/** Where a template puts a zone; anything left out is chosen automatically. */
+export type ZonePlacement = {
+  center?: Point;
+  /** Degrees, clockwise; 0 = front row towards the top of the plan. */
+  rotation?: number;
+  /** General admission: half width and half height, normalised. */
+  half?: [number, number];
+  /** Keep the default seat spacing (no shrinking to fit): templates size their zones themselves. */
+  fixedSpacing?: boolean;
+};
+
 /**
  * Builds the section for a zone: generated seats (or a general admission
  * area), placed in a free spot, facing the stage when there is one.
  */
-export function buildZone(form: ZoneForm, content: VenueMapContent): Section {
+export function buildZone(form: ZoneForm, content: VenueMapContent, placement: ZonePlacement = {}): Section {
   const size = { width: content.imageWidth, height: content.imageHeight };
   const scale = content.scaleMPerPx;
   const r = seatRadiusPx(size, scale);
@@ -148,7 +159,7 @@ export function buildZone(form: ZoneForm, content: VenueMapContent): Section {
   // well on the plan (about a seat and a half between centres).
   let seatSpacing = scale ? 0.5 / scale : r * 3.2;
   let rowSpacing = scale ? 0.9 / scale : r * 4.2;
-  const fit = Math.min(1, (size.width * 0.7) / (widest * seatSpacing), (size.height * 0.7) / (counts.length * rowSpacing));
+  const fit = placement.fixedSpacing ? 1 : Math.min(1, (size.width * 0.7) / (widest * seatSpacing), (size.height * 0.7) / (counts.length * rowSpacing));
   seatSpacing *= fit;
   rowSpacing *= fit;
 
@@ -160,9 +171,8 @@ export function buildZone(form: ZoneForm, content: VenueMapContent): Section {
   if (form.kind === "GENERAL_ADMISSION") {
     // A box sized to the people standing in it (~2 per m² once calibrated).
     const side = scale ? Math.sqrt(Math.max(1, form.capacity) / 2) / scale : Math.min(size.width, size.height) * 0.2;
-    const halfW = Math.min(0.45, side / 2 / size.width);
-    const halfH = Math.min(0.45, side / 2 / size.height);
-    const [cx, cy] = freeSpot(content, halfW, halfH);
+    const [halfW, halfH] = placement.half ?? [Math.min(0.45, side / 2 / size.width), Math.min(0.45, side / 2 / size.height)];
+    const [cx, cy] = placement.center ?? freeSpot(content, halfW, halfH);
     return {
       id,
       name,
@@ -186,10 +196,10 @@ export function buildZone(form: ZoneForm, content: VenueMapContent): Section {
 
   const halfW = (widest * seatSpacing) / 2 / size.width + 0.02;
   const halfH = (counts.length * rowSpacing) / 2 / size.height + 0.02;
-  const center = freeSpot(content, halfW, halfH);
+  const center = placement.center ?? freeSpot(content, halfW, halfH);
   const stage = STAGE_POINT(content);
   // Front row towards the stage, rounded to 15° so blocks sit square.
-  const rotation = stage ? Math.round(rotationTowards(center, stage, size) / 15) * 15 % 360 : 0;
+  const rotation = placement.rotation ?? (stage ? (Math.round(rotationTowards(center, stage, size) / 15) * 15) % 360 : 0);
 
   const params: GeneratorParams = {
     rows: counts.length,

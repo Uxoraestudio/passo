@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/icons";
 import { SkeletonTable } from "@/components/Skeleton";
 import { createClient } from "@/lib/supabase/client";
 import { useCanEdit } from "@/lib/access";
-import { createVenue, deleteVenue, listVenues, type Venue } from "@/lib/venues-data";
+import { deleteVenue, listVenues, type Venue } from "@/lib/venues-data";
 import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
+import VenueWizard from "./VenueWizard";
 import pageStyles from "@/app/inicio/page.module.css";
 import tableStyles from "@/components/dashboard/SalesContent.module.css";
 import styles from "./VenueEditor.module.css";
@@ -27,15 +27,11 @@ function planStatus(maps: MapRow[]) {
 }
 
 export default function VenuesContent() {
-  const router = useRouter();
   const canEdit = useCanEdit("eventos");
   const [venues, setVenues] = useState<Venue[] | null>(null);
   const [maps, setMaps] = useState<MapRow[]>([]);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ name: "", city: "", address: "" });
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Venue | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -70,22 +66,6 @@ export default function VenuesContent() {
     const id = window.setTimeout(load, 0);
     return () => window.clearTimeout(id);
   }, [load]);
-
-  const submit = async () => {
-    if (!form.name.trim() || !form.city.trim()) {
-      setFormError("Ingresa el nombre y la ciudad del recinto.");
-      return;
-    }
-    setSaving(true);
-    setFormError("");
-    try {
-      const venue = await createVenue({ name: form.name.trim(), city: form.city.trim(), address: form.address });
-      router.push(`/recintos/${venue.id}/plano/`);
-    } catch {
-      setFormError("No pudimos crear el recinto. Inténtalo de nuevo.");
-      setSaving(false);
-    }
-  };
 
   return (
     <main className={pageStyles.main}>
@@ -170,40 +150,7 @@ export default function VenuesContent() {
         </section>
       )}
 
-      <ConfirmDialog
-        open={creating}
-        kind="form"
-        icon="stadium"
-        title="Nuevo recinto"
-        busy={saving}
-        onClose={() => setCreating(false)}
-        actions={[
-          { label: "Cancelar", variant: "soft", onClick: () => setCreating(false) },
-          { label: "Crear y abrir plano", variant: "primary", onClick: submit, busyLabel: "Creando…" },
-        ]}
-      >
-        <div className={styles.panelCard} style={{ border: 0, padding: 0, marginTop: 12 }}>
-          <label className={styles.field}>
-            <span>Nombre</span>
-            <input data-autofocus value={form.name} maxLength={80} placeholder="Ej: Teatro Municipal de Viña" onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          </label>
-          <div className={styles.fieldRow}>
-            <label className={styles.field}>
-              <span>Ciudad</span>
-              <input value={form.city} maxLength={60} placeholder="Ej: Viña del Mar" onChange={(e) => setForm({ ...form, city: e.target.value })} />
-            </label>
-          </div>
-          <label className={styles.field}>
-            <span>Dirección (opcional)</span>
-            <input value={form.address} maxLength={120} placeholder="Ej: Av. Libertad 250" onChange={(e) => setForm({ ...form, address: e.target.value })} />
-          </label>
-          {formError && (
-            <p role="alert" style={{ color: "#b42318", fontSize: 13, fontWeight: 600 }}>
-              {formError}
-            </p>
-          )}
-        </div>
-      </ConfirmDialog>
+      <VenueWizard open={creating} onClose={() => setCreating(false)} />
       <ConfirmDialog
         open={toDelete !== null}
         icon="delete"

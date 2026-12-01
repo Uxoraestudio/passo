@@ -5,7 +5,6 @@ import styles from "./EventsGrid.module.css";
 
 export default async function FeaturedEvents() {
   const events = (await getAllEvents()).slice(0, 4);
-  if (events.length === 0) return null;
 
   return (
     <section id="eventos-destacados" className={styles.section}>
@@ -15,6 +14,7 @@ export default async function FeaturedEvents() {
             <h2 className={styles.title}>Eventos destacados</h2>
             <p className={styles.subtitle}>Grandes experiencias te están esperando.</p>
           </div>
+          {events.length > 0 && (
           <Link href="/eventos" className={styles.link}>
             <span>Ver todos los eventos</span>
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -27,12 +27,20 @@ export default async function FeaturedEvents() {
               />
             </svg>
           </Link>
+          )}
         </div>
-        <div className={styles.grid}>
-          {events.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
-        </div>
+        {events.length > 0 ? (
+          <div className={styles.grid}>
+            {events.map((event) => (
+              <EventCard key={event.id} event={event} />
+            ))}
+          </div>
+        ) : (
+          // Same notice as «Cerca de ti» when a city has nothing yet.
+          <p className={styles.emptyState} role="status">
+            Todavía no hay eventos destacados. Pronto anunciaremos nuevos eventos: vuelve a visitarnos.
+          </p>
+        )}
       </div>
     </section>
   );
