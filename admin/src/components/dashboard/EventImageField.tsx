@@ -14,11 +14,14 @@ export default function EventImageField({
   hint,
   value,
   onChange,
+  upload = uploadEventImage,
 }: {
   label: string;
   hint: string;
   value: string;
   onChange: (url: string) => void;
+  /** Where the file goes; event images by default. */
+  upload?: (file: File) => Promise<string>;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -42,7 +45,7 @@ export default function EventImageField({
     setUploading(true);
     setUploadError("");
     try {
-      onChange(await uploadEventImage(file));
+      onChange(await upload(file));
     } catch {
       setUploadError("No pudimos subir la imagen. Revisa tu conexión e inténtalo de nuevo.");
     } finally {

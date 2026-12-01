@@ -8,12 +8,31 @@ import { getSiteSettings, saveSiteSettings } from "@/lib/site-settings";
 import ColorField from "./ColorField";
 import LogoCard from "./LogoCard";
 import AppearancePreview from "./AppearancePreview";
+import HeroContent from "./HeroContent";
 import styles from "./AppearanceContent.module.css";
 
 type Colors = Record<ColorFieldId, string>;
 type Logos = Partial<Record<LogoSlotId, string>>;
 
+type Section = "marca" | "hero";
+
 export default function AppearanceContent() {
+  // ?tab=hero opens the hero directly (links from elsewhere in the panel).
+  const [section, setSection] = useState<Section>("marca");
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if (new URLSearchParams(window.location.search).get("tab") === "hero") setSection("hero");
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  const choose = (next: Section) => {
+    setSection(next);
+    const url = new URL(window.location.href);
+    if (next === "hero") url.searchParams.set("tab", "hero");
+    else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", url);
+  };
+
   const [colors, setColors] = useState<Colors>(defaultColors);
   const [logos, setLogos] = useState<Logos>({});
   const [loading, setLoading] = useState(true);
@@ -84,8 +103,9 @@ export default function AppearanceContent() {
       <div className={styles.headerRow}>
         <div>
           <h1 className={styles.title}>Personalización de la plataforma</h1>
-          <p className={styles.subtitle}>Administra los logos y colores de tu sitio.</p>
+          <p className={styles.subtitle}>Administra los logos, los colores y el hero de tu sitio.</p>
         </div>
+        {section === "marca" && (
         <div className={styles.headerActions}>
           <button type="button" className={styles.restoreButton} onClick={handleRestore} disabled={!isDirty}>
             <RestoreIcon className={styles.actionIcon} />
@@ -101,9 +121,22 @@ export default function AppearanceContent() {
             {saving ? "Publicando..." : published ? "Cambios publicados" : "Publicar cambios"}
           </button>
         </div>
+        )}
       </div>
 
-      {loading ? (
+      <div className={styles.tabs} role="tablist" aria-label="Secciones de apariencia">
+        <button type="button" role="tab" id="tab-marca" aria-selected={section === "marca"} aria-controls="panel-apariencia" className={styles.tab} onClick={() => choose("marca")}>
+          Logos y colores
+        </button>
+        <button type="button" role="tab" id="tab-hero" aria-selected={section === "hero"} aria-controls="panel-apariencia" className={styles.tab} onClick={() => choose("hero")}>
+          Hero de la portada
+        </button>
+      </div>
+
+      <div id="panel-apariencia" role="tabpanel" aria-labelledby={section === "hero" ? "tab-hero" : "tab-marca"}>
+      {section === "hero" ? (
+        <HeroContent />
+      ) : loading ? (
         <div className={styles.grid}>
           <div className={styles.leftColumn}>
             <SkeletonCards count={2} label="Cargando logos…" />
@@ -167,6 +200,7 @@ export default function AppearanceContent() {
         </div>
       </div>
       )}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,381 @@
+/* Apariencia → Hero. Light surface: the tokens the shared form fields
+   (EventFormPage.module.css .field / .label / image field) expect. */
+.page {
+  --ink: #1c1a2a;
+  --ink-strong: #110d29;
+  --muted: #625d75;
+  --placeholder: #736e86;
+  --line: #e5dff7;
+  --soft: #f6f5fa;
+  --field: #fafbfd;
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --danger-line: #f5c6c1;
+
+  color-scheme: light;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ink);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 26px;
+  color: #0f172a;
+}
+
+.subtitle {
+  max-width: 640px;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #f95721;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(249, 87, 33, 0.25);
+}
+
+.primary:hover {
+  background: #e44b18;
+}
+
+.primary :global(.material-symbols-outlined) {
+  font-size: 18px;
+}
+
+.notice:empty {
+  display: none;
+}
+
+.notice {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.notice[data-tone="error"] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.summary {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  border: 1px dashed #d8d2ee;
+  border-radius: 16px;
+  text-align: center;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.empty :global(.material-symbols-outlined) {
+  font-size: 32px;
+  color: #a59fbd;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 28px 128px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.item[data-hidden] {
+  background: #fafafc;
+}
+
+.item[data-hidden] .thumb,
+.item[data-hidden] .itemTitle {
+  opacity: 0.55;
+}
+
+.position {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #f1edff;
+  color: #5b32e6;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.item[data-hidden] .position {
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 128px;
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #a59fbd;
+}
+
+.thumbImg {
+  object-fit: cover;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kind,
+.state {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.kind[data-kind="event"] {
+  background: #eef4ff;
+  color: #3538cd;
+}
+
+.kind[data-kind="banner"] {
+  background: #fff4ed;
+  color: #c4320a;
+}
+
+.state[data-state="live"] {
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.state[data-state="scheduled"] {
+  background: #fffaeb;
+  color: #b54708;
+}
+
+.state[data-state="ended"],
+.state[data-state="paused"] {
+  background: #f2f4f7;
+  color: #475467;
+}
+
+.itemTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.meta {
+  font-size: 12px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.moveBtns {
+  display: inline-flex;
+  margin-right: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.moveBtns button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  border: 0;
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
+}
+
+.moveBtns button + button {
+  border-left: 1px solid #e2e8f0;
+}
+
+.moveBtns button:hover:not(:disabled) {
+  background: #f6f5fa;
+}
+
+.moveBtns button:disabled {
+  color: #cbd5e1;
+  cursor: default;
+}
+
+.moveBtns :global(.material-symbols-outlined) {
+  font-size: 18px;
+}
+
+.linkBtn,
+.dangerBtn {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #5b32e6;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.dangerBtn {
+  color: #b91c1c;
+}
+
+.linkBtn:hover {
+  background: #f1edff;
+}
+
+.dangerBtn:hover {
+  background: #fef2f2;
+}
+
+.moveBtns button:focus-visible,
+.linkBtn:focus-visible,
+.dangerBtn:focus-visible,
+.primary:focus-visible {
+  outline: 2px solid #6534f5;
+  outline-offset: 2px;
+}
+
+/* Banner form */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+  text-align: left;
+}
+
+.twoCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.formHint {
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #f95721;
+}
+
+@media (max-width: 760px) {
+  .item {
+    grid-template-columns: 28px 96px minmax(0, 1fr);
+  }
+
+  .thumb {
+    width: 96px;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .twoCols {
+    grid-template-columns: 1fr;
+  }
+}
+
+.warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffaeb;
+  color: #93370d;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.warn :global(.material-symbols-outlined) {
+  font-size: 18px;
+}

@@ -438,3 +438,11 @@
     font-size: 14px;
   }
 }
+
+/* Banner slides (not events): the same text block, but it isn't a link. */
+.bannerText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}

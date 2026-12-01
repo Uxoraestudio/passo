@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import styles from "./Hero.module.css";
 
 export type Slide = {
   id: string;
+  /** "banner": a hero banner made in Apariencia, not an event. */
+  kind?: "event" | "banner";
   slug?: string;
   image: string;
   /** Portrait image for phones (≤640px), shown instead of the landscape one. */
@@ -18,6 +20,9 @@ export type Slide = {
   date: string;
   venue: string;
   price: string;
+  /** Banners: where the button goes (a site path or an https link), and its text. */
+  href?: string | null;
+  ctaLabel?: string | null;
 };
 
 /**
@@ -49,6 +54,58 @@ const RING_GAP_DEG = 10;
 
 function slideHref(slide: Slide) {
   return slide.slug ? `/eventos/${slide.slug}` : "/eventos";
+}
+
+const ARROW = (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path
+      d="M3.33333 8H12.6667M12.6667 8L8 3.33333M12.6667 8L8 12.6667"
+      stroke="currentColor"
+      strokeWidth="1.66667"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/** A banner's button: site paths stay in the app, https links open in a new tab. */
+function BannerLink({ href, className, children }: { href: string; className: string; children: ReactNode }) {
+  if (/^https?:\/\//.test(href)) {
+    return (
+      <a href={href} className={className} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+/** Text over a banner (all optional) and its button. */
+function BannerContent({ slide, active }: { slide: Slide; active: boolean }) {
+  const hasText = Boolean(slide.eyebrow || slide.title || slide.subtitle);
+  return (
+    <div className={styles.content} data-active={active} aria-hidden={!active} inert={!active}>
+      {hasText && (
+        <div className={styles.bannerText}>
+          {slide.eyebrow && <span className={styles.eyebrow}>{slide.eyebrow}</span>}
+          {slide.title && <h2 className={styles.title}>{slide.title}</h2>}
+          {slide.subtitle && <p className={styles.subtitle}>{slide.subtitle}</p>}
+        </div>
+      )}
+      {slide.href && slide.ctaLabel && (
+        <div className={styles.ctaRow}>
+          <BannerLink href={slide.href} className={styles.cta}>
+            <span>{slide.ctaLabel}</span>
+            {ARROW}
+          </BannerLink>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function polarPoint(cx: number, cy: number, r: number, angleDeg: number) {
@@ -157,7 +214,7 @@ export default function Hero({ slides }: { slides: Slide[] }) {
       className={styles.hero}
       role="region"
       aria-roledescription="carousel"
-      aria-label="Eventos destacados"
+      aria-label="Destacados"
       tabIndex={0}
       onKeyDown={onKeyDown}
     >
@@ -181,7 +238,10 @@ export default function Hero({ slides }: { slides: Slide[] }) {
         <div className={styles.gradient} />
       </div>
 
-      {slides.map((slide, index) => (
+      {slides.map((slide, index) =>
+        slide.kind === "banner" ? (
+          <BannerContent key={slide.id} slide={slide} active={index === current} />
+        ) : (
       <div
         key={slide.id}
         className={styles.content}
@@ -241,7 +301,8 @@ export default function Hero({ slides }: { slides: Slide[] }) {
           <span className={styles.price}>{slide.price}</span>
         </div>
       </div>
-      ))}
+        )
+      )}
 
       <div className={styles.bottomBar}>
         <div className={styles.segments} role="tablist" aria-label="Diapositivas del banner">
@@ -251,7 +312,7 @@ export default function Hero({ slides }: { slides: Slide[] }) {
               type="button"
               role="tab"
               aria-selected={index === current}
-              aria-label={`Ir a la diapositiva ${index + 1}: ${slide.title}`}
+              aria-label={`Ir a la diapositiva ${index + 1}: ${slide.title || slide.alt}`}
               className={styles.segment}
               onClick={() => goTo(index)}
             >

@@ -39,6 +39,8 @@ export type EventRow = {
   sold: number;
   status: EventStatus;
   show_in_hero: boolean;
+  /** Manual place in the hero (shared with hero banners); null = after the ordered ones, by date. */
+  hero_order?: number | null;
   /** Venue plan copied into the event, when it sells from a plan. */
   venue_map_id?: string | null;
   max_tickets_per_order?: number | null;
