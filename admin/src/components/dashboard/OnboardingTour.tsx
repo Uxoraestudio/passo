@@ -12,6 +12,8 @@ type Step = {
   id: string;
   /** Module the person needs to see this step; none = everyone. */
   module?: ModuleKey;
+  /** Shown when the role has any of these (e.g. «Sitio web»: Apariencia or SEO). */
+  anyOf?: ModuleKey[];
   /** Element to point at; centered card when missing or hidden (phones). */
   target?: string;
   icon: string;
@@ -59,8 +61,14 @@ const STEPS: Step[] = [
     title: "Roles",
     text: "Invita a tu equipo y elige qué puede ver o editar cada persona. Por ejemplo, alguien que solo valide entradas en la puerta.",
   },
-  { id: "apariencia", module: "apariencia", target: nav("/apariencia/"), icon: "palette", title: "Apariencia", text: "Tu logo y los colores del sitio donde se venden las entradas." },
-  { id: "seo", module: "seo", target: nav("/seo/"), icon: "travel_explore", title: "SEO", text: "Cómo aparece tu sitio en Google y cuando alguien comparte el enlace por WhatsApp o redes." },
+  {
+    id: "sitio",
+    anyOf: ["apariencia", "seo"],
+    target: nav("/sitio-web/"),
+    icon: "palette",
+    title: "Sitio web",
+    text: "Cómo se ve el sitio donde se venden las entradas: tu logo y colores, las diapositivas de la portada y cómo aparece en Google y al compartir el enlace.",
+  },
   {
     id: "campana",
     module: "ventas",
@@ -111,7 +119,7 @@ export default function OnboardingTour({ userId, name, access }: Props) {
   const [pos, setPos] = useState<Pos | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const steps = STEPS.filter((s) => !s.module || allows(access, s.module));
+  const steps = STEPS.filter((s) => (!s.module || allows(access, s.module)) && (!s.anyOf || s.anyOf.some((m) => allows(access, m))));
   const step = index >= 0 && index < steps.length ? steps[index] : null;
   const canCreateEvents = allows(access, "eventos", "edit");
 

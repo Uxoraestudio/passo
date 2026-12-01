@@ -218,3 +218,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Inside «Sitio web» → Google y redes: no page padding, a section title. */
+.embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.embeddedTitle {
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 26px;
+  color: #0f172a;
+}

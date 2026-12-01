@@ -41,9 +41,12 @@ export default function AuthGuard({
   level = "view",
 }: {
   children: React.ReactNode;
-  module?: ModuleKey;
+  /** Several: any of them opens the page (e.g. «Sitio web» with Apariencia or SEO). */
+  module?: ModuleKey | ModuleKey[];
   level?: "view" | "edit";
 }) {
+  const modules = module === undefined ? [] : Array.isArray(module) ? module : [module];
+  const can = (access: Access, lvl: "view" | "edit" = "view") => modules.length === 0 || modules.some((m) => allows(access, m, lvl));
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "checking" });
 
@@ -73,7 +76,7 @@ export default function AuthGuard({
   // A section the role can't see at all (e.g. a door operator landing on
   // Resumen after signing in) sends them to the first one they can use.
   const redirectTo =
-    state.status === "authorized" && module && !allows(state.access, module) ? firstAllowedHref(state.access) : null;
+    state.status === "authorized" && !can(state.access) ? firstAllowedHref(state.access) : null;
 
   useEffect(() => {
     if (state.status === "unauthorized") router.replace("/login-admin/");
@@ -84,12 +87,12 @@ export default function AuthGuard({
   // outline instead of a blank screen.
   if (state.status !== "authorized" || redirectTo) return <SkeletonShell />;
 
-  if (module && !allows(state.access, module, level)) {
+  if (!can(state.access, level)) {
     const fallback = firstAllowedHref(state.access);
     return (
       <main className={styles.denied}>
         <div className={styles.card} role="alert">
-          <h1>{level === "edit" && allows(state.access, module) ? "Solo puedes ver esta sección" : "No tienes acceso a esta sección"}</h1>
+          <h1>{level === "edit" && can(state.access) ? "Solo puedes ver esta sección" : "No tienes acceso a esta sección"}</h1>
           <p>
             Tu rol{state.access.staffRoleName ? ` «${state.access.staffRoleName}»` : ""} no incluye permisos para {level === "edit" ? "editarla" : "verla"}. Si lo
             necesitas, pídele a un administrador que actualice tu rol en Roles.

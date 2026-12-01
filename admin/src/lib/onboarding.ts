@@ -1,7 +1,7 @@
 /**
  * Welcome tour of the panel. It opens by itself the first time each person
  * signs in on a browser, and again from "Ver guía del panel" (account menu or
- * Configuración). Done is remembered per user, in this browser.
+ * Mi cuenta). Done is remembered per user, in this browser.
  */
 
 const doneKey = (userId: string) => `aforiq-admin:onboarding-done:${userId}`;

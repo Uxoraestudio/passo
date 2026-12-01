@@ -1,22 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { MaterialIcon } from "@/components/icons";
 import { Skeleton } from "@/components/Skeleton";
-import { allows, useAccess, type ModuleKey } from "@/lib/access";
+import { useAccess } from "@/lib/access";
 import { startOnboarding } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/client";
 import pageStyles from "@/app/inicio/page.module.css";
 import styles from "./ConfigContent.module.css";
 
 type Account = { id: string; name: string; email: string };
-
-const shortcuts: { module: ModuleKey; href: string; icon: string; title: string; text: string }[] = [
-  { module: "apariencia", href: "/apariencia/", icon: "palette", title: "Apariencia", text: "Tu logo y los colores del sitio de venta." },
-  { module: "seo", href: "/seo/", icon: "travel_explore", title: "Google y redes", text: "Cómo se ve tu sitio en Google y al compartir el enlace." },
-  { module: "roles", href: "/roles/", icon: "group_add", title: "Equipo y permisos", text: "Quién entra al panel y qué puede ver o editar." },
-];
 
 const MIN_PASSWORD = 8;
 
@@ -85,15 +78,14 @@ export default function ConfigContent() {
   };
 
   const nameChanged = account !== null && name.trim() !== account.name;
-  const visibleShortcuts = shortcuts.filter((s) => allows(access, s.module));
   const role = access.role === "admin" ? "Administrador" : (access.staffRoleName ?? "Equipo");
 
   return (
     <main className={pageStyles.main}>
       <div className={pageStyles.heroRow}>
         <div>
-          <h1 className={pageStyles.pageTitle}>Configuración</h1>
-          <p className={pageStyles.pageSubtitle}>Tu cuenta y los ajustes del panel.</p>
+          <h1 className={pageStyles.pageTitle}>Mi cuenta</h1>
+          <p className={pageStyles.pageSubtitle}>Tu nombre, tu contraseña y la guía del panel.</p>
         </div>
       </div>
 
@@ -216,34 +208,6 @@ export default function ConfigContent() {
             </div>
           </form>
         </section>
-
-        {visibleShortcuts.length > 0 && (
-          <section className={`${styles.card} ${styles.wide}`} aria-labelledby="cfg-site">
-            <header className={styles.cardHead}>
-              <span className={styles.cardIcon} aria-hidden="true">
-                <MaterialIcon decorative name="tune" />
-              </span>
-              <div>
-                <h2 id="cfg-site" className={styles.cardTitle}>
-                  Ajustes del sitio
-                </h2>
-                <p className={styles.cardText}>Cada ajuste tiene su propia pantalla.</p>
-              </div>
-            </header>
-            <div className={styles.shortcuts}>
-              {visibleShortcuts.map((s) => (
-                <Link key={s.href} href={s.href} className={styles.shortcut}>
-                  <MaterialIcon decorative name={s.icon} className={styles.shortcutIcon} />
-                  <span>
-                    <span className={styles.shortcutTitle}>{s.title}</span>
-                    <span className={styles.shortcutText}>{s.text}</span>
-                  </span>
-                  <MaterialIcon decorative name="chevron_right" className={styles.chevron} />
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
 
         <section className={`${styles.card} ${styles.wide}`} aria-labelledby="cfg-help">
           <header className={styles.cardHead}>

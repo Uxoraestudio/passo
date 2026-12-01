@@ -1,25 +1,7 @@
-import type { Metadata } from "next";
-import AuthGuard from "@/components/AuthGuard";
-import AppSidebar from "@/components/dashboard/AppSidebar";
-import DashboardTopbar from "@/components/dashboard/DashboardTopbar";
-import AppearanceContent from "@/components/dashboard/AppearanceContent";
-import styles from "../inicio/page.module.css";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Apariencia | Aforiq Admin",
-  description: "Administra los logos y colores de tu plataforma.",
-};
-
-export default function AparienciaPage() {
-  return (
-    <AuthGuard module="apariencia">
-      <div className={styles.shell}>
-        <AppSidebar />
-        <div className={styles.content}>
-          <DashboardTopbar />
-          <AppearanceContent />
-        </div>
-      </div>
-    </AuthGuard>
-  );
+// Apariencia now lives in «Sitio web».
+export default async function AparienciaPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
+  redirect(tab === "hero" ? "/sitio-web/?tab=hero" : "/sitio-web/");
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { MaterialIcon } from "@/components/icons";
 import { countryByCode, formatPhone } from "@/lib/countries";
 import { SkeletonCards } from "@/components/Skeleton";
@@ -16,7 +16,8 @@ import styles from "./ProductorasContent.module.css";
  * Platform admins: every productora on Aforiq, how many events each has and
  * who runs it. Each productora only sees its own events in the panel.
  */
-export default function ProductorasContent() {
+/** tabs: the Productoras | Solicitudes switch, shown under the title. */
+export default function ProductorasContent({ tabs }: { tabs?: ReactNode } = {}) {
   const access = useAccess();
   const allowed = managesProductoras(access);
   const [list, setList] = useState<Productora[] | null>(null);
@@ -168,6 +169,7 @@ export default function ProductorasContent() {
           </button>
         )}
       </div>
+      {tabs}
 
       {flash && (
         <p className={styles.flash} role="status">

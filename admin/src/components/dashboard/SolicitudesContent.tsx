@@ -46,7 +46,8 @@ function ago(iso: string, now: number) {
  * /organizadores. «Aprobar» opens «Nueva productora» filled with the request:
  * it creates the productora and invites the requester to the panel.
  */
-export default function SolicitudesContent() {
+/** tabs: the Productoras | Solicitudes switch, shown under the title. */
+export default function SolicitudesContent({ tabs }: { tabs?: ReactNode } = {}) {
   const access = useAccess();
   const allowed = managesProductoras(access);
   const [list, setList] = useState<ProducerRequest[] | null>(null);
@@ -141,6 +142,7 @@ export default function SolicitudesContent() {
           </p>
         </div>
       </div>
+      {tabs}
 
       {flash && (
         <p className={styles.flash} role="status">

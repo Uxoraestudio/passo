@@ -9,10 +9,11 @@ export const MODULES = [
   { key: "validacion", label: "Validación", href: "/validar-ticket/" },
   { key: "clientes", label: "Clientes", href: "/clientes/" },
   { key: "roles", label: "Roles", href: "/roles/" },
-  { key: "apariencia", label: "Apariencia", href: "/apariencia/" },
-  { key: "seo", label: "SEO", href: "/seo/" },
-  { key: "configuracion", label: "Configuración", href: "/configuracion/" },
+  // Both live in «Sitio web»; each keeps its own permission.
+  { key: "apariencia", label: "Sitio web: logos, colores y hero", href: "/sitio-web/" },
+  { key: "seo", label: "Sitio web: Google y redes", href: "/sitio-web/?tab=seo" },
 ] as const;
+// «Mi cuenta» (name, password, help) isn't a module: everyone can use it.
 
 export type ModuleKey = (typeof MODULES)[number]["key"];
 export type PermissionLevel = "none" | "view" | "edit";

@@ -94,7 +94,7 @@ function SeoPageCard({
   );
 }
 
-export default function SeoContent() {
+export default function SeoContent({ embedded = false }: { embedded?: boolean }) {
   const [pages, setPages] = useState<SeoPage[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -137,12 +137,13 @@ export default function SeoContent() {
     }
   };
 
+  const Heading = embedded ? "h2" : "h1";
   return (
-    <div className={styles.page}>
+    <div className={embedded ? styles.embedded : styles.page}>
       <div className={styles.headerRow}>
         <div>
-          <h1 className={styles.title}>SEO del sitio</h1>
-          <p className={styles.subtitle}>Administra title, meta description y Open Graph de las páginas principales.</p>
+          <Heading className={embedded ? styles.embeddedTitle : styles.title}>{embedded ? "Google y redes" : "SEO del sitio"}</Heading>
+          <p className={styles.subtitle}>Cómo aparecen las páginas principales en Google y al compartir el enlace por WhatsApp o redes: título, descripción e imagen.</p>
         </div>
         <button type="button" className={styles.publishButton} onClick={handlePublish} disabled={loading || saving}>
           {published ? <CheckSmallIcon className={styles.actionIcon} /> : <PublishIcon className={styles.actionIcon} />}

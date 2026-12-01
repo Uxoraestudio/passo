@@ -9,50 +9,46 @@ import {
   CalendarIcon,
   GearIcon,
   HomeIcon,
-  InboxIcon,
   PaletteIcon,
   ScanIcon,
-  SeoIcon,
   ShieldPersonIcon,
   TeamIcon,
   UsersIcon,
   VenueIcon,
 } from "@/components/icons";
-import { MODULES, allows, managesProductoras, useAccess, type ModuleKey } from "@/lib/access";
+import { allows, managesProductoras, useAccess, type ModuleKey } from "@/lib/access";
 import { closeMobileMenu, useMobileMenu } from "@/lib/mobile-menu";
 import { countNewProducerRequests } from "@/lib/producer-requests-data";
 import styles from "./AppSidebar.module.css";
 
-const icons: Record<ModuleKey, typeof HomeIcon> = {
-  resumen: HomeIcon,
-  eventos: CalendarIcon,
-  ventas: BarsIcon,
-  validacion: ScanIcon,
-  clientes: UsersIcon,
-  roles: ShieldPersonIcon,
-  apariencia: PaletteIcon,
-  seo: SeoIcon,
-  configuracion: GearIcon,
-};
+type NavItem = { key: string; href: string; label: string; icon: typeof HomeIcon };
+
+/** Sections that come straight from a role permission, in menu order. */
+const moduleItems: { key: ModuleKey; href: string; label: string; icon: typeof HomeIcon }[] = [
+  { key: "resumen", href: "/inicio/", label: "Resumen", icon: HomeIcon },
+  { key: "eventos", href: "/eventos/", label: "Eventos", icon: CalendarIcon },
+  { key: "ventas", href: "/ventas/", label: "Ventas y reportes", icon: BarsIcon },
+  { key: "validacion", href: "/validar-ticket/", label: "Validación", icon: ScanIcon },
+  { key: "clientes", href: "/clientes/", label: "Clientes", icon: UsersIcon },
+  { key: "roles", href: "/roles/", label: "Roles", icon: ShieldPersonIcon },
+];
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const access = useAccess();
-  // Recintos (venue plans) lives under the "eventos" permission, right after Eventos.
-  const navItems = MODULES.filter((m) => allows(access, m.key)).flatMap((m) => {
-    const item = { key: m.key as string, href: m.href as string, label: m.label as string, icon: icons[m.key] };
-    return m.key === "eventos" ? [item, { key: "recintos", href: "/recintos/", label: "Recintos", icon: VenueIcon }] : [item];
-  });
-  // Platform admins manage the productoras (each one only sees its own events).
+  // Menu: Resumen · Eventos · Recintos · Ventas y reportes · Validación ·
+  // Clientes · Roles · Productoras · Sitio web · Mi cuenta. Recintos goes
+  // with the "eventos" permission; Productoras (with its Solicitudes) is for
+  // platform admins; Sitio web opens with Apariencia or SEO; Mi cuenta is everyone's.
   const platform = managesProductoras(access);
-  if (platform) {
-    navItems.push(
-      { key: "productoras", href: "/productoras/", label: "Productoras", icon: TeamIcon },
-      { key: "solicitudes", href: "/solicitudes/", label: "Solicitudes", icon: InboxIcon }
-    );
-  }
+  const navItems: NavItem[] = moduleItems
+    .filter((m) => allows(access, m.key))
+    .flatMap((m): NavItem[] => (m.key === "eventos" ? [m, { key: "recintos", href: "/recintos/", label: "Recintos", icon: VenueIcon }] : [m]));
+  if (platform) navItems.push({ key: "productoras", href: "/productoras/", label: "Productoras", icon: TeamIcon });
+  if (allows(access, "apariencia") || allows(access, "seo")) navItems.push({ key: "sitio", href: "/sitio-web/", label: "Sitio web", icon: PaletteIcon });
+  navItems.push({ key: "cuenta", href: "/mi-cuenta/", label: "Mi cuenta", icon: GearIcon });
 
-  // Producer requests waiting for an answer, as a badge on «Solicitudes».
+  // Producer requests waiting for an answer, as a badge on «Productoras».
   const [newRequests, setNewRequests] = useState(0);
   useEffect(() => {
     if (!platform) return;
@@ -121,8 +117,8 @@ export default function AppSidebar() {
             >
               <Icon className={styles.navIcon} />
               <span>{item.label}</span>
-              {item.key === "solicitudes" && newRequests > 0 && (
-                <span className={styles.navBadge} aria-label={`${newRequests} ${newRequests === 1 ? "nueva" : "nuevas"}`}>
+              {item.key === "productoras" && newRequests > 0 && (
+                <span className={styles.navBadge} aria-label={`${newRequests} ${newRequests === 1 ? "solicitud nueva" : "solicitudes nuevas"}`}>
                   {newRequests}
                 </span>
               )}

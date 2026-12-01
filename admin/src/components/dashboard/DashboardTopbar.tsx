@@ -108,7 +108,6 @@ export default function DashboardTopbar() {
   const access = useAccess();
   const account = useAccount();
   const canSeeSales = allows(access, "ventas");
-  const canSeeSettings = allows(access, "configuracion");
   const { notices, failed } = useLatestNotifications(canSeeSales);
 
   const [panel, setPanel] = useState<"none" | "notifications" | "account">("none");
@@ -247,12 +246,10 @@ export default function DashboardTopbar() {
                 <span className={styles.accountEmail}>{account?.email}</span>
                 <span className={styles.accountRole}>{role}</span>
               </div>
-              {canSeeSettings && (
-                <Link href="/configuracion/" className={styles.menuItem} role="menuitem" onClick={close}>
-                  <GearIcon className={styles.menuItemIcon} />
-                  Configuración
-                </Link>
-              )}
+              <Link href="/mi-cuenta/" className={styles.menuItem} role="menuitem" onClick={close}>
+                <GearIcon className={styles.menuItemIcon} />
+                Mi cuenta
+              </Link>
               <button
                 type="button"
                 className={styles.menuItem}
