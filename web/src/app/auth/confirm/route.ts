@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
           : { data: null };
         if (profile?.account_type === "productora") {
           await supabase.auth.signOut();
-          return NextResponse.redirect(new URL("/login-admin/", process.env.ADMIN_URL || "https://admin.aforiq.cl"));
+          return NextResponse.redirect(new URL("/login-admin/", process.env.ADMIN_URL || "https://admin.aforiq.com"));
         }
       }
       const target = new URL(next, url.origin);

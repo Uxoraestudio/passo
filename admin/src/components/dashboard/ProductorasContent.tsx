@@ -344,7 +344,7 @@ export default function ProductorasContent() {
             <input data-autofocus type="email" value={email} placeholder="nombre@productora.cl" onChange={(e) => setEmail(e.target.value)} />
           </label>
           <p className={styles.hint}>
-            Le llegará un correo para crear su contraseña y entrar a admin.aforiq.cl. No necesita cuenta en Aforiq; si el correo ya es de un
+            Le llegará un correo para crear su contraseña y entrar a admin.aforiq.com. No necesita cuenta en Aforiq; si el correo ya es de un
             cliente, usa otro.
           </p>
           {formError && (

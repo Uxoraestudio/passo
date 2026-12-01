@@ -37,7 +37,7 @@ export default function LoginForm({ next, invalidLink = false }: { next: string 
     if (profile?.account_type === "productora") {
       await supabase.auth.signOut();
       setSubmitting(false);
-      setError("Esta es una cuenta de productora: entra con ella en admin.aforiq.cl. Para comprar entradas usa un correo personal.");
+      setError("Esta es una cuenta de productora: entra con ella en admin.aforiq.com. Para comprar entradas usa un correo personal.");
       return;
     }
 
